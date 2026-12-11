@@ -142,8 +142,7 @@ public final class JeiIngredientTypes {
 	}
 
 	private static final class FluidTypeHolder {
-		private static final FluidTypeProvider PROVIDER = ServiceDiscovery.load(FluidTypeProvider.class)
-			.findFirst()
+		private static final FluidTypeProvider PROVIDER = ServiceDiscovery.findFirst(FluidTypeProvider.class)
 			.orElse(() -> null);
 	}
 }
