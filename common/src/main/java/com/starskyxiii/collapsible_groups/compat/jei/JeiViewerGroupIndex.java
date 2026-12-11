@@ -159,20 +159,25 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
 		this.universe = universe;
 	}
 
-	public synchronized void reset() {
-		resetSequence++;
-        sourceSequence++;
-        publishedSourceSequence = -1;
-        projectable = null;
-		desiredRevision = 0L;
-		published = null;
-		universe = new ViewerIngredientUniverse<>(List.of());
-		readyFuture = CompletableFuture.completedFuture(null);
-		rebuildSource = null;
-		completionExecutor = Runnable::run;
-		rebuildListener = () -> {};
-		sourceInvalidation = () -> {};
-		currentGroups = List.of();
+	public void reset() {
+		Runnable invalidate;
+		synchronized (this) {
+			resetSequence++;
+			sourceSequence++;
+			publishedSourceSequence = -1;
+			projectable = null;
+			desiredRevision = 0L;
+			published = null;
+			universe = new ViewerIngredientUniverse<>(List.of());
+			readyFuture = CompletableFuture.completedFuture(null);
+			rebuildSource = null;
+			completionExecutor = Runnable::run;
+			rebuildListener = () -> {};
+			invalidate = sourceInvalidation;
+			sourceInvalidation = () -> {};
+			currentGroups = List.of();
+		}
+		invalidate.run();
 	}
 
 	/** Compatibility hook for viewer bootstrap resets. Prefer {@link #requestRebuild(List)}. */
