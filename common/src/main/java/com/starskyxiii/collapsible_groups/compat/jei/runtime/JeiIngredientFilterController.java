@@ -19,6 +19,7 @@ import com.starskyxiii.collapsible_groups.viewer.ViewerIngredient;
 import com.starskyxiii.collapsible_groups.viewer.GroupCandidateIndex;
 import com.starskyxiii.collapsible_groups.viewer.GroupIndexUpdate;
 import com.starskyxiii.collapsible_groups.viewer.ViewerProjection;
+import com.starskyxiii.collapsible_groups.viewer.ViewerSearchSnapshot;
 import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
@@ -66,11 +67,15 @@ public final class JeiIngredientFilterController {
 	private @Nullable List<String> baseListGroupIds;
 	private @Nullable Map<String, List<IElement<?>>> childrenByGroupId;
 	private @Nullable ViewerProjection<ITypedIngredient<?>> projection;
+	private @Nullable EmptyQueryCache emptyQueryCache;
 	private volatile @Nullable JeiViewerAdapter.IngredientSourceSnapshot cachedSource;
 	private final AtomicBoolean sourceDirty = new AtomicBoolean();
 	private long sourceRevision;
 	private @Nullable IndexedSource indexedSource;
-	private String searchTextForCache = "";
+
+	private record EmptyQueryCache(JeiViewerGroupIndex.ProjectableSnapshot generation, int filteredSize,
+		ViewerSearchSnapshot<ITypedIngredient<?>> search, List<IElement<?>> baseList, List<String> baseListGroupIds,
+		ViewerProjection<ITypedIngredient<?>> projection, Map<String, List<IElement<?>>> childrenByGroupId) {}
 
 	private record IndexedSource(long revision, JeiViewerAdapter.IngredientSourceSnapshot source,
 		JeiViewerGroupIndex.Generation generation) {}
@@ -98,6 +103,7 @@ public final class JeiIngredientFilterController {
 
 	public void initialize() {
 		JeiIngredientSourceState.deactivate();
+		clearStructureCaches();
 		sourceDirty.set(false);
 		sourceRevision++;
 		indexedSource = null;
@@ -128,8 +134,8 @@ public final class JeiIngredientFilterController {
 		List<IElement<?>> current = displayCache.get();
 		if (current == null) {
 			String raw = filterText.get();
-			searchTextForCache = raw;
-			buildStructureCache(uncachedIngredients.apply(Translator.toLowercaseWithLocale(raw)).toList());
+			String normalizedSearch = Translator.toLowercaseWithLocale(raw);
+			buildStructureCache(uncachedIngredients.apply(normalizedSearch).toList(), raw, normalizedSearch.isEmpty());
 			current = buildDisplayFromCache();
 			setDisplayCache.accept(current);
 		}
@@ -152,10 +158,12 @@ public final class JeiIngredientFilterController {
 		notifyListeners.run();
 	}
 
-	private synchronized void invalidateSource() {
-		sourceRevision++;
-		indexedSource = null;
-		cachedSource = null;
+	private void invalidateSource() {
+		synchronized (this) {
+			sourceRevision++;
+			indexedSource = null;
+			cachedSource = null;
+		}
 		GroupRegistry.clearJeiAllItems();
 		GroupRegistry.clearJeiAllFluids();
 		clearStructureCaches();
@@ -189,12 +197,11 @@ public final class JeiIngredientFilterController {
 		baseListGroupIds = null;
 		childrenByGroupId = null;
 		projection = null;
-		searchTextForCache = "";
+		emptyQueryCache = null;
 	}
 
 	private void toggleAndRebuildDisplay() {
 		if (baseList != null) {
-			projection = projection.withExpansion(GroupRegistry::isExpandedById);
 			setDisplayCache.accept(buildDisplayFromCache());
 		} else {
 			setDisplayCache.accept(null);
@@ -287,7 +294,7 @@ public final class JeiIngredientFilterController {
 		);
 	}
 
-	private void buildStructureCache(List<ITypedIngredient<?>> ingredients) {
+	private void buildStructureCache(List<ITypedIngredient<?>> ingredients, String searchText, boolean emptyQuery) {
 		long traceStart = hooks.traceBuilds() ? PerformanceTrace.begin() : 0L;
 		JeiIngredientSourceState.SourceToken expected;
 		long revision;
@@ -332,9 +339,29 @@ public final class JeiIngredientFilterController {
 			return;
 		}
 
-		ViewerProjection<ITypedIngredient<?>> projected = JeiViewerAdapter.instance().project(
-			ingredients, searchTextForCache, Services.CONFIG.searchUngroupSmallGroups(),
-			Services.CONFIG.searchUngroupThreshold(), GroupRegistry::isExpandedById, readyGeneration);
+		JeiViewerAdapter adapter = JeiViewerAdapter.instance();
+		boolean ungroupSmallGroups = Services.CONFIG.searchUngroupSmallGroups();
+		int ungroupThreshold = Services.CONFIG.searchUngroupThreshold();
+		EmptyQueryCache cached = emptyQueryCache;
+		// The snapshot reference also identifies the source sequence checked by projectableSnapshot().
+		if (emptyQuery && cached != null && readyGeneration == cached.generation()
+			&& ingredients.size() == cached.filteredSize()) {
+			baseList = cached.baseList();
+			baseListGroupIds = cached.baseListGroupIds();
+			childrenByGroupId = cached.childrenByGroupId();
+			projection = cached.projection();
+			ViewerSearchSnapshot<ITypedIngredient<?>> search = cached.search();
+			// Search settings are observable even when the empty projection ignores them.
+			if (search.ungroupSmallGroups() != ungroupSmallGroups || search.ungroupThreshold() != ungroupThreshold) {
+				search = new ViewerSearchSnapshot<>(searchText, search.filteredResults(), ungroupSmallGroups, ungroupThreshold);
+			}
+			adapter.publishSearchSnapshot(search);
+			return;
+		}
+
+		ViewerProjection<ITypedIngredient<?>> projected = adapter.project(ingredients, searchText,
+			ungroupSmallGroups, ungroupThreshold, GroupRegistry::isExpandedById, readyGeneration);
+		var search = adapter.searchState().snapshot();
 		List<IElement<?>> newBaseList = new ArrayList<>();
 		List<String> newGroupIds = new ArrayList<>();
 		for (ViewerProjection.Entry<ITypedIngredient<?>> entry : projected.entries()) {
@@ -350,6 +377,10 @@ public final class JeiIngredientFilterController {
 		baseListGroupIds = newGroupIds;
 		childrenByGroupId = new HashMap<>();
 		projection = projected;
+		if (emptyQuery) {
+			emptyQueryCache = new EmptyQueryCache(readyGeneration, ingredients.size(), search, baseList,
+				baseListGroupIds, projection, childrenByGroupId);
+		}
 		if (hooks.traceBuilds()) {
 			PerformanceTrace.logIfSlow("MixinIngredientFilter.buildStructureCache", traceStart, 20,
 				"filtered=" + ingredients.size() + " cachedFull=" + (all == null ? 0 : all.size())
@@ -360,6 +391,7 @@ public final class JeiIngredientFilterController {
 	}
 
 	private void installRawStructure(List<ITypedIngredient<?>> ingredients) {
+		emptyQueryCache = null;
 		RawStructure rawStructure = buildRawStructure(ingredients);
 		baseList = rawStructure.elements();
 		baseListGroupIds = rawStructure.groupIds();
@@ -396,7 +428,8 @@ public final class JeiIngredientFilterController {
 		Map<String, ViewerProjection.GroupHeader<ITypedIngredient<?>>> expanded = new HashMap<>();
 		if (projection != null) {
 			for (ViewerProjection.Entry<ITypedIngredient<?>> entry : projection.entries()) {
-				if (entry instanceof ViewerProjection.GroupHeader<ITypedIngredient<?>> header && header.expanded()) {
+				if (entry instanceof ViewerProjection.GroupHeader<ITypedIngredient<?>> header
+					&& GroupRegistry.isExpandedById(header.group().id())) {
 					expanded.put(header.group().id(), header);
 				}
 			}
