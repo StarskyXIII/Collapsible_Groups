@@ -133,7 +133,8 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
 	private volatile @Nullable Supplier<Generation> rebuildSource;
 	private volatile Executor completionExecutor = Runnable::run;
 	private volatile Runnable rebuildListener = () -> {};
-	private Runnable sourceInvalidation = () -> {};
+	private Runnable sourceReload = () -> {};
+	private Runnable sourceReset = () -> {};
 	private volatile List<GroupDefinition> currentGroups = List.of();
 	private long resetSequence;
 	private long desiredRevision;
@@ -151,8 +152,9 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
 		this.rebuildListener = rebuildListener;
 	}
 
-	public synchronized void configureSourceInvalidation(Runnable invalidation) {
-		sourceInvalidation = invalidation;
+	public synchronized void configureSourceInvalidation(Runnable onReload, Runnable onReset) {
+		sourceReload = onReload;
+		sourceReset = onReset;
 	}
 
 	public void updateUniverse(ViewerIngredientUniverse<ITypedIngredient<?>> universe) {
@@ -160,7 +162,7 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
 	}
 
 	public void reset() {
-		Runnable invalidate;
+		Runnable onReset;
 		synchronized (this) {
 			resetSequence++;
 			sourceSequence++;
@@ -173,11 +175,12 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
 			rebuildSource = null;
 			completionExecutor = Runnable::run;
 			rebuildListener = () -> {};
-			invalidate = sourceInvalidation;
-			sourceInvalidation = () -> {};
+			onReset = sourceReset;
+			sourceReload = () -> {};
+			sourceReset = () -> {};
 			currentGroups = List.of();
 		}
-		invalidate.run();
+		onReset.run();
 	}
 
 	/** Compatibility hook for viewer bootstrap resets. Prefer {@link #requestRebuild(List)}. */
@@ -402,7 +405,7 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
 			case SOURCE_RELOAD, KUBEJS_REPLACE -> {
 				sourceSequence++;
                 projectable = null;
-				sourceInvalidation.run();
+				sourceReload.run();
 				Generation current = published;
 				if (current != null) {
 					published = new Generation(current.candidates(), null, null,
