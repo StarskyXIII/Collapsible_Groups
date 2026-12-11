@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -50,7 +51,9 @@ class JeiSearchSourceInvalidationTest {
 		var context = new AtomicReference<JeiViewerAdapter.ProjectionContext>();
 		var sources = new AtomicInteger();
 		var invalidations = new AtomicInteger();
+		var connected = new AtomicBoolean(true);
 		var hooks = new JeiIngredientFilterController.PlatformHooks() {
+			public boolean hasConnection() { return connected.get(); }
 			public boolean hasFluidType() { return false; }
 			public IElement<?> createFluidChild(ITypedIngredient<?> value, String group) { throw new AssertionError(); }
 			public JeiIngredientFilterController.GenericProbe genericProbe() { return JeiIngredientFilterController.exactGenericProbe(); }
@@ -69,12 +72,12 @@ class JeiSearchSourceInvalidationTest {
 		var invalidate = JeiIngredientFilterController.class.getDeclaredMethod("invalidateSource");
 		invalidate.setAccessible(true);
 		var index = JeiViewerGroupIndex.instance();
-		index.reset();
+		JeiViewerAdapter.unregisterRuntime();
 		GroupRepositoryTestAccess.replace(List.of());
 		index.configureSourceInvalidation(() -> {
 			invalidations.incrementAndGet();
 			try { invalidate.invoke(controller); } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
-		});
+		}, () -> {});
 		try {
 			assertEquals(List.of(first), entries(controller.getElements()));
 			var initial = context.get();
@@ -118,6 +121,27 @@ class JeiSearchSourceInvalidationTest {
 			assertEquals(6, invalidations.get());
 			assertEquals(3, afterAdd.universe().ordered().size());
 			assertEquals(List.of(first, second), initial.universe().ordered().stream().map(value -> value.entry()).toList());
+
+			int sourceReads = sources.get();
+			int resolvedUids = uidCalls.get();
+			var beforeDisconnect = context.get();
+			connected.set(false);
+			cache.set(null);
+			input.set(List.of(third));
+			controller.sourceChanged();
+			controller.sourceChanged();
+			assertEquals(List.of(), controller.getElements());
+			assertEquals(6, invalidations.get());
+			assertEquals(sourceReads, sources.get());
+			assertEquals(resolvedUids, uidCalls.get());
+			assertSame(beforeDisconnect, context.get());
+			assertNull(cache.get());
+
+			connected.set(true);
+			assertEquals(List.of(third), entries(controller.getElements()));
+			assertEquals(7, invalidations.get());
+			assertNotSame(beforeDisconnect, context.get());
+			assertEquals(List.of(third), context.get().universe().ordered().stream().map(value -> value.entry()).toList());
 		} finally {
 			index.reset();
 			JeiViewerAdapter.unregisterRuntime();

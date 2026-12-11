@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -193,7 +194,7 @@ class JeiIngredientFilterControllerTest {
 	}
 
 	@Test
-	void groupAndSourceChangesInvalidateTheEmptyQueryCache() {
+	void groupAndSourceChangesInvalidateTheEmptyQueryCache() throws Exception {
 		try (var fixture = new FilterFixture()) {
 			var original = fixture.controller.getElements().get(0);
 			var renamed = fixture.group.withName("Renamed");
@@ -211,8 +212,30 @@ class JeiIngredientFilterControllerTest {
 			var rebuilt = assertInstanceOf(GroupHeaderElement.class, fixture.search("").get(0));
 			assertSame(fixture.entries.get(1).entry(), rebuilt.getTypedIngredient().getIngredient().displayIngredients().get(0));
 
+			var emptyQueryCache = JeiIngredientFilterController.class.getDeclaredField("emptyQueryCache");
+			emptyQueryCache.setAccessible(true);
+			assertNotNull(emptyQueryCache.get(fixture.controller));
 			fixture.index.reset();
+			assertNull(emptyQueryCache.get(fixture.controller));
 			assertNull(fixture.cache.get());
+
+			int enumerations = fixture.enumerations;
+			int beforeIndexCalls = fixture.beforeIndexCalls;
+			fixture.controller.sourceChanged();
+			assertEquals(List.of(), fixture.controller.getElements());
+			assertEquals(enumerations, fixture.enumerations);
+			assertEquals(beforeIndexCalls, fixture.beforeIndexCalls);
+			assertNull(fixture.cache.get());
+
+			try (var next = new FilterFixture()) {
+				var display = next.controller.getElements();
+				assertInstanceOf(GroupHeaderElement.class, display.get(0));
+				var generation = next.index.projectableSnapshot().orElseThrow();
+				fixture.controller.sourceChanged();
+				assertEquals(List.of(), fixture.controller.getElements());
+				assertSame(generation, next.index.projectableSnapshot().orElseThrow());
+				assertSame(display, next.controller.getElements());
+			}
 		}
 	}
 
@@ -236,6 +259,8 @@ class JeiIngredientFilterControllerTest {
 		private final List<ViewerIngredient<ITypedIngredient<?>>> entries;
 		private final AtomicReference<List<ViewerIngredient<ITypedIngredient<?>>>> visible;
 		private final JeiIngredientFilterController controller;
+		private int enumerations;
+		private int beforeIndexCalls;
 
 		private FilterFixture() {
 			SharedConstants.tryDetectVersion();
@@ -256,20 +281,28 @@ class JeiIngredientFilterControllerTest {
 						ViewerIngredient.Kind.ITEM, typedValue(VanillaTypes.ITEM_STACK, stack), view);
 				}).toList();
 			var hooks = new JeiIngredientFilterController.PlatformHooks() {
+				public boolean hasConnection() { return true; }
 				public boolean hasFluidType() { return false; }
 				public IElement<?> createFluidChild(ITypedIngredient<?> value, String id) { throw new AssertionError(id); }
 				public JeiIngredientFilterController.GenericProbe genericProbe() { return JeiIngredientFilterController.exactGenericProbe(); }
 				public JeiIngredientFilterController.FluidCachePolicy fluidCachePolicy() {
 					return JeiIngredientFilterController.FluidCachePolicy.INDEPENDENT;
 				}
+				public boolean beforeIndex(JeiViewerAdapter.IngredientSourceSnapshot source, IIngredientManager manager) {
+					beforeIndexCalls++;
+					return false;
+				}
 			};
 			visible = new AtomicReference<>(entries);
-			controller = new JeiIngredientFilterController(query::get, text -> visible.get().stream().map(ViewerIngredient::entry),
-				() -> {}, manager, cache::get, cache::set, hooks);
+			controller = new JeiIngredientFilterController(query::get, text -> {
+				enumerations++;
+				return visible.get().stream().map(ViewerIngredient::entry);
+			}, () -> {}, manager, cache::get, cache::set, hooks);
 			index.reset();
 			GroupRepositoryTestAccess.replace(List.of(group));
 			GroupExpandState.load(Set.of());
-			index.configureSourceInvalidation(() -> invokeController(controller, "invalidateSource"));
+			index.configureSourceInvalidation(() -> invokeController(controller, "invalidateSource"),
+				() -> invokeController(controller, "retire"));
 			publish(List.of(group), entries);
 		}
 

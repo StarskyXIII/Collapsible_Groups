@@ -58,7 +58,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.LinkedHashSet;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /** JEI implementation of the recipe-viewer contract. */
@@ -167,7 +169,12 @@ public final class JeiViewerAdapter implements ViewerAdapter<ITypedIngredient<?>
 
 	/** Reuses only an owned, immutable source snapshot, never an arbitrary caller's list. */
 	public ProjectionContext updateBootstrap(IngredientSourceSnapshot source, IIngredientManager manager) {
-		ProjectionContext context = bootstrapContext.update(source, manager);
+		return updateBootstrap(source, manager, () -> false);
+	}
+
+	public ProjectionContext updateBootstrap(IngredientSourceSnapshot source, IIngredientManager manager,
+		BooleanSupplier retired) {
+		ProjectionContext context = bootstrapContext.update(source, manager, retired);
 		JeiIngredientTypeDiscovery.warnUnresolvedTypesAfterBootstrap(GroupRepository.getAllIncludingScripted());
 		JeiHeaderIconResolver.warnUnresolvedAfterBootstrap(
 			GroupRepository.getAllIncludingScripted(), context.universe());
@@ -567,8 +574,10 @@ public final class JeiViewerAdapter implements ViewerAdapter<ITypedIngredient<?>
 		private volatile @Nullable ProjectionContext snapshot;
 		private long epoch;
 
-		private synchronized ProjectionContext update(IngredientSourceSnapshot source, IIngredientManager manager) {
+		private synchronized ProjectionContext update(IngredientSourceSnapshot source, IIngredientManager manager,
+			BooleanSupplier retired) {
 			Objects.requireNonNull(manager, "manager");
+			if (retired.getAsBoolean()) throw new CancellationException();
 			ProjectionContext next = source.context(manager, epoch, () -> build(source.ingredients(), manager));
 			this.snapshot = next;
 			return next;
