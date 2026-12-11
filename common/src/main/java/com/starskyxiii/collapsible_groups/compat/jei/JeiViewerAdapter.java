@@ -120,6 +120,15 @@ public final class JeiViewerAdapter implements ViewerAdapter<ITypedIngredient<?>
 		return searchState;
 	}
 
+	/**
+	 * Publishes search state when reusing an existing projection.
+	 *
+	 * @param snapshot the cached search snapshot
+	 */
+	public void publishSearchSnapshot(ViewerSearchSnapshot<ITypedIngredient<?>> snapshot) {
+		searchState.update(snapshot);
+	}
+
 	@Override
 	public ViewerBootstrapContext<ITypedIngredient<?>> bootstrapContext() {
 		return bootstrapContext;

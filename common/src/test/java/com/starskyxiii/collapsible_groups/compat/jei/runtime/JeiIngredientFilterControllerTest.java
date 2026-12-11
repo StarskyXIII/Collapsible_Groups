@@ -5,6 +5,7 @@ import com.starskyxiii.collapsible_groups.compat.jei.JeiViewerGroupIndex;
 import com.starskyxiii.collapsible_groups.compat.jei.element.GroupChildElement;
 import com.starskyxiii.collapsible_groups.compat.jei.element.GroupHeaderElement;
 import com.starskyxiii.collapsible_groups.compat.jei.element.GroupIcon;
+import com.starskyxiii.collapsible_groups.group.GroupChangeEvent;
 import com.starskyxiii.collapsible_groups.group.GroupDefinition;
 import com.starskyxiii.collapsible_groups.group.GroupRepositoryTestAccess;
 import com.starskyxiii.collapsible_groups.group.filter.Filters;
@@ -34,6 +35,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -147,67 +150,145 @@ class JeiIngredientFilterControllerTest {
 	}
 
 	@Test
-	void getElementsShowsChildrenOnlyWhileExpanded() throws ReflectiveOperationException {
-		SharedConstants.tryDetectVersion();
-		Bootstrap.bootStrap();
-		IIngredientManager manager = (IIngredientManager) Proxy.newProxyInstance(
-			IIngredientManager.class.getClassLoader(), new Class<?>[]{IIngredientManager.class}, (proxy, method, args) -> {
-				if (method.getName().equals("createTypedIngredient") && args[0] == GroupIcon.TYPE) {
-					return Optional.of(typedValue(GroupIcon.TYPE, (GroupIcon) args[1]));
-				}
-				throw new AssertionError(method);
-			});
-		var group = new GroupDefinition("expand_test", "Expansion", true,
-			Filters.any(Filters.itemId("minecraft:stone"), Filters.itemId("minecraft:dirt")));
-		List<ViewerIngredient<ITypedIngredient<?>>> entries = List.of(Items.STONE, Items.DIRT).stream()
-			.map(item -> {
-				var stack = item.getDefaultInstance();
-				var view = new ItemStackIngredientView(stack);
-				return new ViewerIngredient<ITypedIngredient<?>>(
-					new ViewerIngredientIdentity("item", view.resourceLocation().toString()),
-					ViewerIngredient.Kind.ITEM, typedValue(VanillaTypes.ITEM_STACK, stack), view);
-			}).toList();
-		var universe = new ViewerIngredientUniverse<>(entries);
-		var context = new JeiViewerAdapter.ProjectionContext(manager, universe,
-			Map.of(entries.get(0).entry(), entries.get(0), entries.get(1).entry(), entries.get(1)), List.of());
-		var cache = new AtomicReference<List<IElement<?>>>();
-		var hooks = new JeiIngredientFilterController.PlatformHooks() {
-			public boolean hasFluidType() { return false; }
-			public IElement<?> createFluidChild(ITypedIngredient<?> value, String id) { throw new AssertionError(id); }
-			public JeiIngredientFilterController.GenericProbe genericProbe() { return JeiIngredientFilterController.exactGenericProbe(); }
-			public JeiIngredientFilterController.FluidCachePolicy fluidCachePolicy() {
-				return JeiIngredientFilterController.FluidCachePolicy.INDEPENDENT;
-			}
-		};
-		var controller = new JeiIngredientFilterController(() -> "", text -> entries.stream().map(ViewerIngredient::entry),
-			() -> {}, manager, cache::get, cache::set, hooks);
-		var updateDisplay = JeiIngredientFilterController.class.getDeclaredMethod("toggleAndRebuildDisplay");
-		updateDisplay.setAccessible(true);
-		var index = JeiViewerGroupIndex.instance();
-		index.reset();
-		GroupRepositoryTestAccess.replace(List.of(group));
-		GroupExpandState.load(Set.of());
-		try {
-			index.publishGeneration(new JeiViewerGroupIndex.Generation(
-				GroupProjectionEngine.buildCandidateIndex(universe, List.of(group)),
-				Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), context));
+	void getElementsShowsChildrenOnlyWhileExpanded() {
+		try (var fixture = new FilterFixture()) {
+			var controller = fixture.controller;
 			var collapsed = controller.getElements();
 			assertEquals(1, collapsed.size());
 			var header = assertInstanceOf(GroupHeaderElement.class, collapsed.get(0));
 
-			GroupExpandState.load(Set.of(group.id()));
-			updateDisplay.invoke(controller);
+			GroupExpandState.load(Set.of(fixture.group.id()));
+			invokeController(controller, "toggleAndRebuildDisplay");
 			var expanded = controller.getElements();
 			assertEquals(3, expanded.size());
 			assertSame(header, expanded.get(0));
-			for (int i = 0; i < entries.size(); i++) {
-				assertSame(entries.get(i).entry(), assertInstanceOf(GroupChildElement.class, expanded.get(i + 1)).getTypedIngredient());
+			for (int i = 0; i < fixture.entries.size(); i++) {
+				assertSame(fixture.entries.get(i).entry(), assertInstanceOf(GroupChildElement.class, expanded.get(i + 1)).getTypedIngredient());
 			}
 
 			GroupExpandState.load(Set.of());
-			updateDisplay.invoke(controller);
+			invokeController(controller, "toggleAndRebuildDisplay");
 			assertEquals(List.of(header), controller.getElements());
-		} finally {
+		}
+	}
+
+	@Test
+	void clearingSearchReusesEmptyProjectionAndShowsCurrentExpansion() {
+		try (var fixture = new FilterFixture()) {
+			var header = fixture.controller.getElements().get(0);
+			var search = JeiViewerAdapter.instance().searchState();
+			var emptySearch = search.snapshot();
+			assertNotSame(header, fixture.search("test").get(0));
+			assertEquals("test", search.snapshot().searchText());
+			GroupExpandState.load(Set.of(fixture.group.id()));
+			invokeController(fixture.controller, "toggleAndRebuildDisplay");
+			assertEquals(3, fixture.controller.getElements().size());
+
+			var cleared = fixture.search("");
+			assertSame(emptySearch, search.snapshot());
+			assertSame(header, cleared.get(0));
+			assertEquals(3, cleared.size());
+			assertInstanceOf(GroupChildElement.class, cleared.get(1));
+		}
+	}
+
+	@Test
+	void groupAndSourceChangesInvalidateTheEmptyQueryCache() {
+		try (var fixture = new FilterFixture()) {
+			var original = fixture.controller.getElements().get(0);
+			var renamed = fixture.group.withName("Renamed");
+			fixture.index.onGroupChange(GroupChangeEvent.Kind.FULL, List.of(renamed));
+			var updated = assertInstanceOf(GroupHeaderElement.class, fixture.search("").get(0));
+			assertNotSame(original, updated);
+			assertEquals("Renamed", updated.getTypedIngredient().getIngredient().groupName());
+
+			fixture.visible.set(List.of(fixture.entries.get(1), fixture.entries.get(0)));
+			fixture.controller.sourceChanged();
+			var raw = fixture.controller.getElements();
+			assertEquals(fixture.visible.get().stream().map(ViewerIngredient::entry).toList(),
+				raw.stream().map(IElement::getTypedIngredient).toList());
+			fixture.publish(List.of(renamed), fixture.visible.get());
+			var rebuilt = assertInstanceOf(GroupHeaderElement.class, fixture.search("").get(0));
+			assertSame(fixture.entries.get(1).entry(), rebuilt.getTypedIngredient().getIngredient().displayIngredients().get(0));
+
+			fixture.index.reset();
+			assertNull(fixture.cache.get());
+		}
+	}
+
+	private static void invokeController(JeiIngredientFilterController controller, String name) {
+		try {
+			var method = JeiIngredientFilterController.class.getDeclaredMethod(name);
+			method.setAccessible(true);
+			method.invoke(controller);
+		} catch (ReflectiveOperationException error) {
+			throw new AssertionError(error);
+		}
+	}
+
+	private static final class FilterFixture implements AutoCloseable {
+		private final GroupDefinition group = new GroupDefinition("expand_test", "Expansion", true,
+			Filters.any(Filters.itemId("minecraft:stone"), Filters.itemId("minecraft:dirt")));
+		private final JeiViewerGroupIndex index = JeiViewerGroupIndex.instance();
+		private final AtomicReference<List<IElement<?>>> cache = new AtomicReference<>();
+		private final AtomicReference<String> query = new AtomicReference<>("");
+		private final IIngredientManager manager;
+		private final List<ViewerIngredient<ITypedIngredient<?>>> entries;
+		private final AtomicReference<List<ViewerIngredient<ITypedIngredient<?>>>> visible;
+		private final JeiIngredientFilterController controller;
+
+		private FilterFixture() {
+			SharedConstants.tryDetectVersion();
+			Bootstrap.bootStrap();
+			manager = (IIngredientManager) Proxy.newProxyInstance(
+				IIngredientManager.class.getClassLoader(), new Class<?>[]{IIngredientManager.class}, (proxy, method, args) -> {
+					if (method.getName().equals("createTypedIngredient") && args[0] == GroupIcon.TYPE) {
+						return Optional.of(typedValue(GroupIcon.TYPE, (GroupIcon) args[1]));
+					}
+					throw new AssertionError(method);
+				});
+			entries = List.of(Items.STONE, Items.DIRT).stream()
+				.map(item -> {
+					var stack = item.getDefaultInstance();
+					var view = new ItemStackIngredientView(stack);
+					return new ViewerIngredient<ITypedIngredient<?>>(
+						new ViewerIngredientIdentity("item", view.resourceLocation().toString()),
+						ViewerIngredient.Kind.ITEM, typedValue(VanillaTypes.ITEM_STACK, stack), view);
+				}).toList();
+			var hooks = new JeiIngredientFilterController.PlatformHooks() {
+				public boolean hasFluidType() { return false; }
+				public IElement<?> createFluidChild(ITypedIngredient<?> value, String id) { throw new AssertionError(id); }
+				public JeiIngredientFilterController.GenericProbe genericProbe() { return JeiIngredientFilterController.exactGenericProbe(); }
+				public JeiIngredientFilterController.FluidCachePolicy fluidCachePolicy() {
+					return JeiIngredientFilterController.FluidCachePolicy.INDEPENDENT;
+				}
+			};
+			visible = new AtomicReference<>(entries);
+			controller = new JeiIngredientFilterController(query::get, text -> visible.get().stream().map(ViewerIngredient::entry),
+				() -> {}, manager, cache::get, cache::set, hooks);
+			index.reset();
+			GroupRepositoryTestAccess.replace(List.of(group));
+			GroupExpandState.load(Set.of());
+			index.configureSourceInvalidation(() -> invokeController(controller, "invalidateSource"));
+			publish(List.of(group), entries);
+		}
+
+		private void publish(List<GroupDefinition> groups, List<ViewerIngredient<ITypedIngredient<?>>> visibleEntries) {
+			var universe = new ViewerIngredientUniverse<>(visibleEntries);
+			var context = new JeiViewerAdapter.ProjectionContext(manager, universe,
+				Map.of(entries.get(0).entry(), entries.get(0), entries.get(1).entry(), entries.get(1)), List.of());
+			index.publishGeneration(new JeiViewerGroupIndex.Generation(
+				GroupProjectionEngine.buildCandidateIndex(universe, groups),
+				Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), context));
+		}
+
+		private List<IElement<?>> search(String text) {
+			query.set(text);
+			cache.set(null);
+			return controller.getElements();
+		}
+
+		@Override public void close() {
 			GroupExpandState.load(Set.of());
 			index.reset();
 			GroupRepositoryTestAccess.replace(List.of());
