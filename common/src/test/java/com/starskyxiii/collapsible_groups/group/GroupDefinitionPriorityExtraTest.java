@@ -11,6 +11,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class GroupDefinitionPriorityExtraTest {
 	@Test
@@ -43,6 +44,8 @@ class GroupDefinitionPriorityExtraTest {
 			extra
 		);
 
+		assertSame(group, group.withEnabled(group.enabled()));
+		assertSame(group.query(), group.withEnabled(!group.enabled()).query());
 		assertPreserved(group, group.withEnabled(false));
 		assertPreserved(group, group.withName("Renamed"));
 		assertPreserved(group, group.withDisplayName(group.displayName()));

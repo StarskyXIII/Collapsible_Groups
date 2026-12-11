@@ -1,5 +1,6 @@
 package com.starskyxiii.collapsible_groups.compat.jei.element;
 
+import com.starskyxiii.collapsible_groups.client.preview.PreviewTooltipComponent;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.runtime.IJeiKeyMapping;
@@ -35,7 +36,7 @@ class GroupHeaderInputTest {
 			new Class<?>[]{IInternalKeyMappings.class}, (p, m, a) -> left);
 		UserInput press = UserInput.fromVanilla(1, 1, 0, InputPhase.PRESS).orElseThrow();
 		UserInput release = UserInput.fromVanilla(1, 1, 0, InputPhase.RELEASE).orElseThrow();
-		var header = new GroupHeaderElement(typed, Component.empty(), List.of(), changes::incrementAndGet);
+		var header = new GroupHeaderElement(typed, Component.empty(), new PreviewTooltipComponent(List.of()), changes::incrementAndGet);
 		GroupExpandState.load(Set.of());
 		try {
 			var action = header.prepareAction(press, keys).orElseThrow();

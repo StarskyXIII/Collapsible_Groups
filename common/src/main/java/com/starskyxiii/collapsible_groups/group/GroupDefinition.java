@@ -242,7 +242,21 @@ public final class GroupDefinition {
 	}
 
 	public GroupDefinition withEnabled(boolean enabled) {
-		return new GroupDefinition(id, displayName, enabled, filter, iconIds, theme, priority, extra, documentFormat, rawDocument);
+		return this.enabled == enabled ? this : new GroupDefinition(this, enabled);
+	}
+
+	private GroupDefinition(GroupDefinition source, boolean enabled) {
+		this.documentFormat = source.documentFormat;
+		this.rawDocument = source.rawDocument;
+		this.id = source.id;
+		this.displayName = source.displayName;
+		this.enabled = enabled;
+		this.filter = source.filter;
+		this.iconIds = source.iconIds;
+		this.theme = source.theme;
+		this.priority = source.priority;
+		this.extra = source.extra;
+		this.query = source.query;
 	}
 
 	/** Returns a copy with the given fallback name; the translation key is auto-generated from the group ID. */

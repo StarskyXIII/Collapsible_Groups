@@ -7,10 +7,14 @@ import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.ingredients.rendering.BatchRenderElement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -38,39 +42,56 @@ public final class GroupIconRenderer implements IIngredientRenderer<GroupIcon> {
 
 	@Override
 	public void render(GuiGraphics g, GroupIcon icon, int posX, int posY) {
-		render(g, icon, posX, posY, null);
+		List<ITypedIngredient<?>> items = icon.displayIngredients();
+		if (items.isEmpty()) return;
+
+		for (Layer layer : layers(posX, posY, items.size())) {
+			ITypedIngredient<?> typed = items.get(layer.ingredientIndex());
+			draw(g, typed, typed.getItemStack().orElse(null), layer, null, null);
+		}
+
+		g.pose().pushPose();
+		try {
+			g.pose().translate(0, 0, 200);
+			g.drawString(Minecraft.getInstance().font, icon.isExpanded() ? "-" : "+",
+				posX + 10, posY + 9, 0xFFFFFFFF, true);
+		} finally {
+			g.pose().popPose();
+		}
 	}
 
 	@Override
 	public void renderBatch(GuiGraphics g, List<BatchRenderElement<GroupIcon>> elements) {
 		if (elements.isEmpty()) return;
 		try (GroupIconItemBatch batch = new GroupIconItemBatch(g)) {
+			List<Pending> pending = new ArrayList<>(elements.size() * 2);
 			for (BatchRenderElement<GroupIcon> element : elements) {
-				render(g, element.ingredient(), element.x(), element.y(), batch);
+				List<ITypedIngredient<?>> items = element.ingredient().displayIngredients();
+				for (Layer layer : layers(element.x(), element.y(), items.size())) {
+					ITypedIngredient<?> typed = items.get(layer.ingredientIndex());
+					ItemStack stack = typed.getItemStack().orElse(null);
+					if (stack != null && stack.isEmpty()) continue;
+					BakedModel model = stack == null ? null : batch.batchModel(stack);
+					int order = (layer.z() > 0 ? 3 : 0) + (model == null ? 2 : model.usesBlockLight() ? 1 : 0);
+					pending.add(new Pending(typed, stack, layer, model, order));
+				}
 			}
-		}
-	}
-
-	private static void render(GuiGraphics g, GroupIcon icon, int posX, int posY, @Nullable GroupIconItemBatch batch) {
-		List<ITypedIngredient<?>> items = icon.displayIngredients();
-		if (items.isEmpty()) return;
-
-		for (Layer layer : layers(posX, posY, items.size())) {
-			renderIngredient(g, items.get(layer.ingredientIndex()), layer, batch);
-		}
-
-		// --- Expand/collapse indicator ---
-		g.pose().pushPose();
-		try {
-			g.pose().translate(0, 0, 200);
-			String indicator = icon.isExpanded() ? "-" : "+";
-			if (batch == null) {
-				g.drawString(Minecraft.getInstance().font, indicator, posX + 10, posY + 9, 0xFFFFFFFF, true);
-			} else {
-				batch.renderIndicator(indicator, posX + 10, posY + 9);
+			pending.sort(Comparator.comparingInt(Pending::order));
+			for (Pending p : pending) {
+				draw(g, p, batch);
 			}
-		} finally {
-			g.pose().popPose();
+
+			g.pose().pushPose();
+			try {
+				g.pose().translate(0, 0, 200);
+				for (BatchRenderElement<GroupIcon> element : elements) {
+					GroupIcon icon = element.ingredient();
+					if (icon.displayIngredients().isEmpty()) continue;
+					batch.renderIndicator(icon.isExpanded() ? "-" : "+", element.x() + 10, element.y() + 9);
+				}
+			} finally {
+				g.pose().popPose();
+			}
 		}
 	}
 
@@ -80,13 +101,17 @@ public final class GroupIconRenderer implements IIngredientRenderer<GroupIcon> {
 		return List.of();
 	}
 
+	private static void draw(GuiGraphics g, Pending pending, GroupIconItemBatch batch) {
+		draw(g, pending.typed(), pending.stack(), pending.layer(), pending.model(), batch);
+	}
+
 	/**
 	 * Renders a single ingredient at the given pixel offset.
 	 * Items join the current batch when supported; non-items delegate to JEI's renderer.
 	 */
 	@SuppressWarnings("unchecked")
-	private static void renderIngredient(GuiGraphics g, ITypedIngredient<?> typed, Layer layer,
-		@Nullable GroupIconItemBatch batch) {
+	private static void draw(GuiGraphics g, ITypedIngredient<?> typed, @Nullable ItemStack stack, Layer layer,
+		@Nullable BakedModel model, @Nullable GroupIconItemBatch batch) {
 		g.pose().pushPose();
 		try {
 			// Scale around the layer's absolute top-left. JEI still receives absolute
@@ -96,11 +121,12 @@ public final class GroupIconRenderer implements IIngredientRenderer<GroupIcon> {
 			g.pose().translate(-layer.x(), -layer.y(), 0);
 
 			// Custom item renderers keep their original immediate rendering boundary.
-			var itemOpt = typed.getItemStack();
-			if (itemOpt.isPresent()) {
-				if (batch == null || !batch.renderItem(itemOpt.get(), layer.x(), layer.y())) {
+			if (stack != null) {
+				if (model != null) {
+					batch.renderItem(stack, model, layer.x(), layer.y());
+				} else {
 					if (batch != null) batch.beforeFallback();
-					g.renderItem(itemOpt.get(), layer.x(), layer.y());
+					g.renderItem(stack, layer.x(), layer.y());
 				}
 				return;
 			}
@@ -136,4 +162,7 @@ public final class GroupIconRenderer implements IIngredientRenderer<GroupIcon> {
 	}
 
 	record Layer(int ingredientIndex, int x, int y, int z, float scale) {}
+
+	private record Pending(ITypedIngredient<?> typed, @Nullable ItemStack stack, Layer layer,
+		@Nullable BakedModel model, int order) {}
 }

@@ -25,6 +25,7 @@ class GroupIconItemBatchContractTest {
 	void modelsUseTheLivePlayerContextAndAreNeverRetainedBetweenDraws() throws IOException {
 		List<String> fields = new ArrayList<>();
 		List<String> calls = new ArrayList<>();
+		List<String> renderCalls = new ArrayList<>();
 		read(PREFIX + "GroupIconItemBatch", new ClassVisitor(Opcodes.ASM9) {
 			@Override
 			public FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
@@ -34,17 +35,18 @@ class GroupIconItemBatchContractTest {
 
 			@Override
 			public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-				if (!"renderItem".equals(name)) return null;
+				if (!"batchModel".equals(name) && !"renderItem".equals(name)) return null;
+				List<String> methodCalls = "batchModel".equals(name) ? calls : renderCalls;
 				return new MethodVisitor(Opcodes.ASM9) {
 					@Override
 					public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
-						if (owner.equals("net/minecraft/client/Minecraft")) calls.add(name);
+						if (owner.equals("net/minecraft/client/Minecraft")) methodCalls.add(name);
 					}
 
 					@Override
 					public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
-						if (owner.equals("net/minecraft/client/renderer/entity/ItemRenderer")) calls.add(name);
-						if (owner.equals("net/minecraft/client/resources/model/BakedModel")) calls.add(name);
+						if (owner.equals("net/minecraft/client/renderer/entity/ItemRenderer")) methodCalls.add(name);
+						if (owner.equals("net/minecraft/client/resources/model/BakedModel")) methodCalls.add(name);
 					}
 				};
 			}
@@ -52,7 +54,8 @@ class GroupIconItemBatchContractTest {
 		assertTrue(calls.indexOf("level") >= 0 && calls.indexOf("level") < calls.indexOf("getModel"));
 		assertTrue(calls.indexOf("player") >= 0 && calls.indexOf("player") < calls.indexOf("getModel"));
 		assertTrue(calls.indexOf("getModel") < calls.indexOf("isCustomRenderer"));
-		assertTrue(calls.indexOf("isCustomRenderer") < calls.indexOf("render"));
+		assertTrue(renderCalls.contains("render"));
+		assertFalse(renderCalls.contains("getModel"));
 		assertEquals(1, calls.stream().filter("getModel"::equals).count());
 		assertFalse(fields.stream().anyMatch(field -> field.contains("BakedModel")
 			|| field.contains("ItemStack") || field.contains("java/util/")),
@@ -62,26 +65,28 @@ class GroupIconItemBatchContractTest {
 	@Test
 	void transformCapabilityIsCheckedBeforeBatchSubmissionAndFallbackKeepsItsBoundary() throws IOException {
 		List<String> itemCalls = new ArrayList<>();
+		List<String> renderCalls = new ArrayList<>();
 		read(PREFIX + "GroupIconItemBatch", new ClassVisitor(Opcodes.ASM9) {
 			@Override
 			public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-				if (!"renderItem".equals(name)) return null;
+				if (!"batchModel".equals(name) && !"renderItem".equals(name)) return null;
+				List<String> calls = "batchModel".equals(name) ? itemCalls : renderCalls;
 				return new MethodVisitor(Opcodes.ASM9) {
 					@Override
 					public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
-						if (owner.equals("net/minecraft/world/item/Items")) itemCalls.add(owner + "." + name);
+						if (owner.equals("net/minecraft/world/item/Items")) calls.add(owner + "." + name);
 					}
 
 					@Override
 					public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
-						itemCalls.add(owner + "." + name);
+						calls.add(owner + "." + name);
 					}
 				};
 			}
 		});
 		int eligibility = itemCalls.indexOf(PREFIX + "GroupIconModelTransformSupport.canBatch");
-		int prepare = itemCalls.indexOf(PREFIX + "GroupIconBatchLighting.prepare");
-		assertTrue(eligibility >= 0 && eligibility < prepare,
+		String prepare = PREFIX + "GroupIconBatchLighting.prepare";
+		assertTrue(eligibility >= 0 && !itemCalls.contains(prepare) && renderCalls.contains(prepare),
 			"custom transform models must be rejected before adding anything to the batch");
 		for (String item : List.of("TRIDENT", "SPYGLASS")) {
 			int replacement = itemCalls.indexOf("net/minecraft/world/item/Items." + item);
@@ -93,7 +98,7 @@ class GroupIconItemBatchContractTest {
 		read(PREFIX + "GroupIconRenderer", new ClassVisitor(Opcodes.ASM9) {
 			@Override
 			public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-				if (!"renderIngredient".equals(name)) return null;
+				if (!"draw".equals(name)) return null;
 				return new MethodVisitor(Opcodes.ASM9) {
 					@Override
 					public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
@@ -109,6 +114,7 @@ class GroupIconItemBatchContractTest {
 			"an unsupported item must flush and restore lighting before vanilla resolves its transform");
 		assertFalse(itemCalls.stream().anyMatch(call -> call.endsWith(".applyTransform")),
 			"the capability check must not apply a transform before vanilla applies it");
+		assertFalse(renderCalls.stream().anyMatch(call -> call.endsWith(".applyTransform")));
 	}
 
 	@Test
@@ -145,6 +151,8 @@ class GroupIconItemBatchContractTest {
 			}
 		});
 		assertTrue(batchCalls.contains(PREFIX + "GroupIconItemBatch.<init>"));
+		int resolveModel = batchCalls.indexOf(PREFIX + "GroupIconItemBatch.batchModel");
+		assertTrue(resolveModel >= 0 && resolveModel < batchCalls.indexOf(PREFIX + "GroupIconRenderer.draw"));
 		assertTrue(batchCalls.contains(PREFIX + "GroupIconItemBatch.close"),
 			"the batch must submit pending geometry before returning to JEI");
 	}

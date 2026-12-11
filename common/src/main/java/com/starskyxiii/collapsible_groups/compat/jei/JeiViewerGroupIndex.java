@@ -119,7 +119,8 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
 	}
 
     public record ProjectableSnapshot(long sourceSequence, List<GroupDefinition> groups,
-        GroupCandidateIndex candidates, JeiViewerAdapter.ProjectionContext projectionContext) {}
+        GroupCandidateIndex candidates, JeiViewerAdapter.ProjectionContext projectionContext,
+        Map<ViewerIngredientIdentity, String> ownership, Map<ViewerIngredientIdentity, GroupDefinition> owners) {}
 
     private volatile @Nullable ProjectableSnapshot projectable;
     private long sourceSequence;
@@ -229,8 +230,11 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
             return;
         }
         var candidates = GroupIndexUpdate.between(current.candidates(), currentGroups).projectableCandidates(current.candidates());
-        projectable = new ProjectableSnapshot(sourceSequence, List.copyOf(candidates.groupSnapshot().values()),
-            candidates, current.projectionContext());
+        List<GroupDefinition> groups = List.copyOf(candidates.groupSnapshot().values());
+        Map<ViewerIngredientIdentity, String> ownership = GroupProjectionEngine.resolveOwnership(candidates, groups);
+        Map<ViewerIngredientIdentity, GroupDefinition> owners = GroupProjectionEngine.owners(ownership, groups);
+        projectable = new ProjectableSnapshot(sourceSequence, groups, candidates, current.projectionContext(),
+            ownership, owners);
     }
 
 	@Override public CompletableFuture<Void> whenReady() { return readyFuture; }
@@ -388,7 +392,6 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
 						null, null, current.projectionContext());
 				}
 				desiredRevision++;
-                refreshProjectable();
 				startConfiguredRebuild();
 			}
 			case SOURCE_RELOAD, KUBEJS_REPLACE -> {
@@ -401,7 +404,6 @@ public final class JeiViewerGroupIndex implements ViewerGroupIndex {
 						null, null, null, null, null, current.projectionContext());
 				}
 				desiredRevision++;
-                refreshProjectable();
 				startConfiguredRebuild();
 			}
 		}

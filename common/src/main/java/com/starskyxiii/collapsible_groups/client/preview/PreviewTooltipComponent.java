@@ -10,10 +10,15 @@ import java.util.List;
 /**
  * Tooltip payload for rendering a mixed grid of item, fluid, and generic
  * ingredient previews.
+ * @param totalEntries number of ingredients before the preview limit is applied
  */
-public record PreviewTooltipComponent(List<GroupPreviewEntry> entries) implements TooltipComponent, ClientTooltipComponent {
+public record PreviewTooltipComponent(List<GroupPreviewEntry> entries, int totalEntries) implements TooltipComponent, ClientTooltipComponent {
 	public PreviewTooltipComponent {
 		entries = List.copyOf(entries);
+	}
+
+	public PreviewTooltipComponent(List<GroupPreviewEntry> entries) {
+		this(entries, entries.size());
 	}
 
 	public ClientTooltipComponent createRenderer() {
@@ -24,6 +29,7 @@ public record PreviewTooltipComponent(List<GroupPreviewEntry> entries) implement
 	private static final int INGREDIENT_PADDING = 1;
 	private static final int MAX_PER_LINE = 10;
 	private static final int MAX_LINES = 3;
+	public static final int MAX_ENTRIES = MAX_PER_LINE * MAX_LINES;
 
 	@Override
 	public int getHeight() {
@@ -57,7 +63,7 @@ public record PreviewTooltipComponent(List<GroupPreviewEntry> entries) implement
 		}
 	}
 
-	private PreviewTooltipLayout layout() {
-		return PreviewTooltipLayout.compute(entries.size(), MAX_PER_LINE, MAX_LINES);
+	PreviewTooltipLayout layout() {
+		return PreviewTooltipLayout.compute(totalEntries, MAX_PER_LINE, MAX_LINES);
 	}
 }

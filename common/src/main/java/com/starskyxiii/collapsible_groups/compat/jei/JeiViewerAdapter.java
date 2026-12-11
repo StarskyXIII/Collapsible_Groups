@@ -309,6 +309,25 @@ public final class JeiViewerAdapter implements ViewerAdapter<ITypedIngredient<?>
 		);
 	}
 
+	public ViewerProjection<ITypedIngredient<?>> project(
+		List<ITypedIngredient<?>> filtered,
+		String searchText,
+		boolean ungroupSmallGroups,
+		int ungroupThreshold,
+		GroupExpansionState expansionState,
+		JeiViewerGroupIndex.ProjectableSnapshot projectable
+	) {
+		CanonicalizedFiltered canonical = projectable.projectionContext().canonicalizeFiltered(filtered);
+		ViewerSearchSnapshot<ITypedIngredient<?>> snapshot = new ViewerSearchSnapshot<>(
+			searchText,
+			canonical.entries(),
+			ungroupSmallGroups,
+			ungroupThreshold
+		);
+		searchState.update(snapshot);
+		return GroupProjectionEngine.project(snapshot, expansionState, projectable.owners(), projectable.ownership());
+	}
+
 	private ViewerIngredientUniverse<ITypedIngredient<?>> createUniverse(
 		List<ITypedIngredient<?>> ingredients,
 		IIngredientManager manager
@@ -405,7 +424,7 @@ public final class JeiViewerAdapter implements ViewerAdapter<ITypedIngredient<?>
 
 		private CanonicalizedFiltered canonicalizeFiltered(List<ITypedIngredient<?>> filtered) {
 			Map<ViewerIngredientIdentity, ViewerIngredient<ITypedIngredient<?>>> canonical =
-				new LinkedHashMap<>();
+				new LinkedHashMap<>((int) (filtered.size() / 0.75f) + 1);
 			for (ITypedIngredient<?> ingredient : filtered) {
 				ViewerIngredient<ITypedIngredient<?>> resolved = byEntry.get(ingredient);
 				if (resolved == null) {

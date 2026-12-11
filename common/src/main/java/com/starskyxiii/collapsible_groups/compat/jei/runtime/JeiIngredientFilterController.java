@@ -10,6 +10,7 @@ import com.starskyxiii.collapsible_groups.compat.jei.element.GroupChildElement;
 import com.starskyxiii.collapsible_groups.compat.jei.element.GroupHeaderElement;
 import com.starskyxiii.collapsible_groups.compat.jei.element.GroupIcon;
 import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewEntry;
+import com.starskyxiii.collapsible_groups.client.preview.PreviewTooltipComponent;
 import com.starskyxiii.collapsible_groups.group.GroupChangeEvent;
 import com.starskyxiii.collapsible_groups.group.GroupDefinition;
 import com.starskyxiii.collapsible_groups.i18n.ModTranslationKeys;
@@ -34,13 +35,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import mezz.jei.common.util.Translator;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -335,11 +334,9 @@ public final class JeiIngredientFilterController {
 
 		ViewerProjection<ITypedIngredient<?>> projected = JeiViewerAdapter.instance().project(
 			ingredients, searchTextForCache, Services.CONFIG.searchUngroupSmallGroups(),
-			Services.CONFIG.searchUngroupThreshold(), readyGeneration.groups(), GroupRegistry::isExpandedById,
-			readyGeneration.projectionContext(), readyGeneration.candidates());
+			Services.CONFIG.searchUngroupThreshold(), GroupRegistry::isExpandedById, readyGeneration);
 		List<IElement<?>> newBaseList = new ArrayList<>();
 		List<String> newGroupIds = new ArrayList<>();
-		Map<String, List<IElement<?>>> newChildren = new HashMap<>();
 		for (ViewerProjection.Entry<ITypedIngredient<?>> entry : projected.entries()) {
 			switch (entry) {
 				case ViewerProjection.IngredientEntry<ITypedIngredient<?>> ingredient -> {
@@ -349,18 +346,17 @@ public final class JeiIngredientFilterController {
 				case ViewerProjection.GroupHeader<ITypedIngredient<?>> header -> {
 					newBaseList.add(createGroupHeader(header, this::toggleAndRebuildDisplay, readyGeneration.projectionContext()));
 					newGroupIds.add(header.group().id());
-					newChildren.put(header.group().id(), createChildElements(header));
 				}
 			}
 		}
 		baseList = newBaseList;
 		baseListGroupIds = newGroupIds;
-		childrenByGroupId = newChildren;
+		childrenByGroupId = new HashMap<>();
 		projection = projected;
 		if (hooks.traceBuilds()) {
 			PerformanceTrace.logIfSlow("MixinIngredientFilter.buildStructureCache", traceStart, 20,
 				"filtered=" + ingredients.size() + " cachedFull=" + (all == null ? 0 : all.size())
-					+ " base=" + newBaseList.size() + " groups=" + newChildren.size()
+					+ " base=" + newBaseList.size()
 					+ " enabledGroups=" + groups.stream().filter(GroupDefinition::enabled).count()
 					+ " pending=" + (!viewerIndex.whenReady().isDone()) + " indexReady=" + viewerIndex.ready());
 		}
@@ -400,11 +396,11 @@ public final class JeiIngredientFilterController {
 	}
 
 	private List<IElement<?>> buildDisplayFromCache() {
-		Set<String> expanded = new HashSet<>();
+		Map<String, ViewerProjection.GroupHeader<ITypedIngredient<?>>> expanded = new HashMap<>();
 		if (projection != null) {
 			for (ViewerProjection.Entry<ITypedIngredient<?>> entry : projection.entries()) {
 				if (entry instanceof ViewerProjection.GroupHeader<ITypedIngredient<?>> header && header.expanded()) {
-					expanded.add(header.group().id());
+					expanded.put(header.group().id(), header);
 				}
 			}
 		}
@@ -412,7 +408,10 @@ public final class JeiIngredientFilterController {
 		for (int i = 0; i < baseList.size(); i++) {
 			result.add(baseList.get(i));
 			String groupId = baseListGroupIds.get(i);
-			if (groupId != null && expanded.contains(groupId)) result.addAll(childrenByGroupId.get(groupId));
+			var header = expanded.get(groupId);
+			if (header != null) {
+				result.addAll(childrenByGroupId.computeIfAbsent(groupId, id -> createChildElements(header)));
+			}
 		}
 		return result;
 	}
@@ -427,9 +426,10 @@ public final class JeiIngredientFilterController {
 			.createTypedIngredient(GroupIcon.TYPE, icon, false)
 			.orElseThrow(() -> new IllegalStateException(
 				"JEI could not create a GroupIcon typed ingredient; GroupIcon.TYPE must be registered first"));
-		List<GroupPreviewEntry> preview = new ArrayList<>(header.children().size());
+		int previewSize = Math.min(header.children().size(), PreviewTooltipComponent.MAX_ENTRIES);
+		List<GroupPreviewEntry> preview = new ArrayList<>(previewSize);
 		List<ITypedIngredient<?>> generic = new ArrayList<>();
-		for (ViewerIngredient<ITypedIngredient<?>> child : header.children()) {
+		for (ViewerIngredient<ITypedIngredient<?>> child : header.children().subList(0, previewSize)) {
 			switch (child.kind()) {
 				case ITEM -> child.entry().getItemStack().ifPresent(stack -> preview.add(GroupPreviewEntry.ofItem(stack)));
 				case FLUID -> {
@@ -441,7 +441,8 @@ public final class JeiIngredientFilterController {
 		}
 		preview.addAll(com.starskyxiii.collapsible_groups.compat.jei.preview.JeiGroupPreviewEntries.fromTypedIngredients(generic));
 		return new GroupHeaderElement(typedIcon,
-			buildCountLabel(header.itemCount(), header.fluidCount(), header.genericCount()), preview, onToggle);
+			buildCountLabel(header.itemCount(), header.fluidCount(), header.genericCount()),
+			new PreviewTooltipComponent(preview, header.children().size()), onToggle);
 	}
 
 	private List<IElement<?>> createChildElements(ViewerProjection.GroupHeader<ITypedIngredient<?>> header) {
