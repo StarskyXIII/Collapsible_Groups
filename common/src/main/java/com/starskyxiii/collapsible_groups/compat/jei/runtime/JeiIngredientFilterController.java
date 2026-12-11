@@ -41,6 +41,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import mezz.jei.common.util.Translator;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -69,6 +70,7 @@ public final class JeiIngredientFilterController {
 	private @Nullable ViewerProjection<ITypedIngredient<?>> projection;
 	private @Nullable EmptyQueryCache emptyQueryCache;
 	private volatile @Nullable JeiViewerAdapter.IngredientSourceSnapshot cachedSource;
+	private volatile boolean retired;
 	private final AtomicBoolean sourceDirty = new AtomicBoolean();
 	private long sourceRevision;
 	private @Nullable IndexedSource indexedSource;
@@ -116,7 +118,7 @@ public final class JeiIngredientFilterController {
 		viewerIndex.reset();
 		viewerIndex.configureRebuild(this::buildConfiguredIndex, Minecraft.getInstance()::execute,
 			this::rebuildCompleted);
-		viewerIndex.configureSourceInvalidation(this::invalidateSource);
+		viewerIndex.configureSourceInvalidation(this::invalidateSource, this::retire);
 		fullChangeSubscription = GroupChangeEvent.subscribe(GroupChangeEvent.Kind.FULL,
 			() -> handleIndexedChange(GroupChangeEvent.Kind.FULL));
 		structureChangeSubscription = GroupChangeEvent.subscribe(GroupChangeEvent.Kind.STRUCTURE,
@@ -129,6 +131,7 @@ public final class JeiIngredientFilterController {
 	}
 
 	public List<IElement<?>> getElements() {
+		if (retired || !hooks.hasConnection()) return List.of();
 		applyPendingSourceChanges();
 		List<IElement<?>> current = displayCache.get();
 		if (current == null) {
@@ -168,6 +171,11 @@ public final class JeiIngredientFilterController {
 		clearStructureCaches();
 	}
 
+	private void retire() {
+		retired = true;
+		invalidateSource();
+	}
+
 	private JeiViewerGroupIndex.Generation buildConfiguredIndex() {
 		long revision;
 		JeiViewerAdapter.IngredientSourceSnapshot snapshot;
@@ -175,6 +183,7 @@ public final class JeiIngredientFilterController {
 			revision = sourceRevision;
 			snapshot = cachedSource;
 		}
+		if (retired) throw new CancellationException();
 		if (snapshot == null) snapshot = new JeiViewerAdapter.IngredientSourceSnapshot(uncachedIngredients.apply("").toList());
 		synchronized (this) {
 			if (sourceRevision == revision) {
@@ -220,7 +229,7 @@ public final class JeiIngredientFilterController {
 			}
 		}
 		JeiViewerAdapter.ProjectionContext context = previous == null
-			? JeiViewerAdapter.instance().updateBootstrap(source, ingredientManager) : previous.projectionContext();
+			? JeiViewerAdapter.instance().updateBootstrap(source, ingredientManager, () -> retired) : previous.projectionContext();
 		GroupIndexUpdate update = GroupIndexUpdate.between(previous == null ? null : previous.candidates(), allGroups);
 		List<GroupDefinition> changedGroups = update.changedGroups();
 		GroupMatches changed = buildChangedGroups(all, changedGroups, context);
@@ -510,6 +519,7 @@ public final class JeiIngredientFilterController {
 		IElement<?> createFluidChild(ITypedIngredient<?> typed, String groupId);
 		GenericProbe genericProbe();
 		FluidCachePolicy fluidCachePolicy();
+		default boolean hasConnection() { return Minecraft.getInstance().getConnection() != null; }
 		default boolean canIndexGeneric(IIngredientManager manager) { return true; }
 		default boolean probeFluidWithoutGroups() { return false; }
 		default boolean beforeIndex(JeiViewerAdapter.IngredientSourceSnapshot source, IIngredientManager manager) { return false; }

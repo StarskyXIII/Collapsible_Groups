@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -50,7 +51,9 @@ class JeiSearchSourceInvalidationTest {
 		var context = new AtomicReference<JeiViewerAdapter.ProjectionContext>();
 		var sources = new AtomicInteger();
 		var invalidations = new AtomicInteger();
+		var connected = new AtomicBoolean(true);
 		var hooks = new JeiIngredientFilterController.PlatformHooks() {
+			public boolean hasConnection() { return connected.get(); }
 			public boolean hasFluidType() { return false; }
 			public IElement<?> createFluidChild(ITypedIngredient<?> value, String group) { throw new AssertionError(); }
 			public JeiIngredientFilterController.GenericProbe genericProbe() { return JeiIngredientFilterController.exactGenericProbe(); }
@@ -74,7 +77,7 @@ class JeiSearchSourceInvalidationTest {
 		index.configureSourceInvalidation(() -> {
 			invalidations.incrementAndGet();
 			try { invalidate.invoke(controller); } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
-		});
+		}, () -> {});
 		try {
 			assertEquals(List.of(first), entries(controller.getElements()));
 			var initial = context.get();
@@ -91,11 +94,18 @@ class JeiSearchSourceInvalidationTest {
 			assertEquals(0, invalidations.get());
 
 			query.set("");
+			connected.set(false);
+			cache.set(null);
 			controller.sourceChanged(); // entry hook runs before JEI changes its source
 			controller.sourceChanged(); // a nested visibility/add callback belongs to the same batch
 			controller.sourceChanged();
+			assertTrue(controller.getElements().isEmpty());
+			assertNull(cache.get());
+			assertEquals(resolved, uidCalls.get());
+			assertSame(initial, context.get());
 			assertEquals(0, invalidations.get());
 			assertEquals(1, sources.get(), "Entry notifications must not read the source before JEI finishes");
+			connected.set(true);
 			var added = JeiIngredientFilterHook.getElementsAfterDirtyStateUpdate(
 				() -> input.set(List.of(first, second, third)), controller::getElements);
 			assertEquals(input.get(), entries(added));
