@@ -8,12 +8,23 @@ import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import java.util.List;
 
 /**
- * Tooltip payload for rendering a mixed grid of item, fluid, and generic
- * ingredient previews.
+ * Displays a limited grid of item, fluid, and generic previews with a remaining-entry count.
+ *
+ * @param entries the entries available for display
+ * @param totalEntries the entry count before limiting the preview
  */
-public record PreviewTooltipComponent(List<GroupPreviewEntry> entries) implements TooltipComponent, ClientTooltipComponent {
+public record PreviewTooltipComponent(List<GroupPreviewEntry> entries, int totalEntries) implements TooltipComponent, ClientTooltipComponent {
 	public PreviewTooltipComponent {
 		entries = List.copyOf(entries);
+	}
+
+	/**
+	 * Creates a preview from the full list of entries.
+	 *
+	 * @param entries the entries to preview
+	 */
+	public PreviewTooltipComponent(List<GroupPreviewEntry> entries) {
+		this(entries, entries.size());
 	}
 
 	public ClientTooltipComponent createRenderer() {
@@ -24,6 +35,8 @@ public record PreviewTooltipComponent(List<GroupPreviewEntry> entries) implement
 	private static final int INGREDIENT_PADDING = 1;
 	private static final int MAX_PER_LINE = 10;
 	private static final int MAX_LINES = 3;
+	/** Maximum number of entries shown in the preview grid. */
+	public static final int MAX_ENTRIES = MAX_PER_LINE * MAX_LINES;
 
 	@Override
 	public int getHeight(Font font) {
@@ -57,7 +70,7 @@ public record PreviewTooltipComponent(List<GroupPreviewEntry> entries) implement
 		}
 	}
 
-	private PreviewTooltipLayout layout() {
-		return PreviewTooltipLayout.compute(entries.size(), MAX_PER_LINE, MAX_LINES);
+	PreviewTooltipLayout layout() {
+		return PreviewTooltipLayout.compute(totalEntries, MAX_PER_LINE, MAX_LINES);
 	}
 }

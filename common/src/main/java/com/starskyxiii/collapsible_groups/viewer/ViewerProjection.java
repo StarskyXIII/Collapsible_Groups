@@ -5,7 +5,6 @@ import com.starskyxiii.collapsible_groups.group.GroupIconDefinition;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -18,7 +17,7 @@ public record ViewerProjection<E>(
 ) {
 	public ViewerProjection {
 		entries = List.copyOf(entries);
-		ownership = Collections.unmodifiableMap(new LinkedHashMap<>(ownership));
+		ownership = Collections.unmodifiableMap(ownership);
 	}
 
 	public List<DisplayEntry<E>> displayEntries() {
