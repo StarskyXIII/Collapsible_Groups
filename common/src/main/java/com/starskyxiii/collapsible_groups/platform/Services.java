@@ -17,8 +17,7 @@ public class Services {
     public static final IConfigProvider CONFIG   = load(IConfigProvider.class);
 
     public static <T> T load(Class<T> clazz) {
-        final T loadedService = ServiceDiscovery.load(clazz)
-                .findFirst()
+        final T loadedService = ServiceDiscovery.findFirst(clazz)
                 .orElseThrow(() -> new NullPointerException("Failed to load service for " + clazz.getName()));
         Constants.LOG.debug("Loaded {} for service {}", loadedService, clazz);
         return loadedService;
