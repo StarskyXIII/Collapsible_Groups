@@ -1,6 +1,7 @@
 package com.starskyxiii.collapsible_groups.compat.jei;
 
 import com.starskyxiii.collapsible_groups.ingredient.IngredientTypeIds;
+import com.starskyxiii.collapsible_groups.platform.ServiceDiscovery;
 import com.starskyxiii.collapsible_groups.platform.fluid.FluidConversionResult;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
@@ -11,7 +12,6 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.ServiceLoader;
 
 /**
  * JEI-specific ingredient type mappings keyed by viewer-neutral canonical IDs.
@@ -142,7 +142,7 @@ public final class JeiIngredientTypes {
 	}
 
 	private static final class FluidTypeHolder {
-		private static final FluidTypeProvider PROVIDER = ServiceLoader.load(FluidTypeProvider.class)
+		private static final FluidTypeProvider PROVIDER = ServiceDiscovery.load(FluidTypeProvider.class)
 			.findFirst()
 			.orElse(() -> null);
 	}
