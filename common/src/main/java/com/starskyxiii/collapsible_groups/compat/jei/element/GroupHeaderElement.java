@@ -1,6 +1,5 @@
 package com.starskyxiii.collapsible_groups.compat.jei.element;
 
-import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewEntry;
 import com.starskyxiii.collapsible_groups.client.preview.PreviewTooltipComponent;
 import com.starskyxiii.collapsible_groups.compat.jei.runtime.GroupRegistry;
 import com.starskyxiii.collapsible_groups.compat.jei.ui.GroupThemeResolver;
@@ -37,18 +36,18 @@ public final class GroupHeaderElement implements IElement<GroupIcon>, PreRenderI
 
 	private final ITypedIngredient<GroupIcon> typedIcon;
 	private final Component countLabel;
-	private final List<GroupPreviewEntry> previewEntries;
+	private final PreviewTooltipComponent preview;
 	private final Runnable onToggle;
 
 	public GroupHeaderElement(
 		ITypedIngredient<GroupIcon> typedIcon,
 		Component countLabel,
-		List<GroupPreviewEntry> previewEntries,
+		PreviewTooltipComponent preview,
 		Runnable onToggle
 	) {
 		this.typedIcon = typedIcon;
 		this.countLabel = countLabel;
-		this.previewEntries = List.copyOf(previewEntries);
+		this.preview = preview;
 		this.onToggle = onToggle;
 	}
 
@@ -88,7 +87,7 @@ public final class GroupHeaderElement implements IElement<GroupIcon>, PreRenderI
 			.withStyle(style -> style.withColor(TextColor.fromRgb(GroupThemeResolver.groupNameColor(icon().groupId())))));
 		tooltip.add(countLabel);
 		if (!icon().isExpanded()) {
-			tooltip.add(new PreviewTooltipComponent(previewEntries));
+			tooltip.add(preview);
 		}
 		String actionKey = icon().isExpanded() ? ModTranslationKeys.TOOLTIP_COLLAPSE : ModTranslationKeys.TOOLTIP_EXPAND;
 		tooltip.add(Component.translatable(actionKey).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));

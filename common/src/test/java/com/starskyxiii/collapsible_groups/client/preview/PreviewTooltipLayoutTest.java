@@ -2,6 +2,8 @@ package com.starskyxiii.collapsible_groups.client.preview;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -72,5 +74,12 @@ class PreviewTooltipLayoutTest {
 		assertEquals(29, layout.drawCount());
 		assertEquals(99, layout.overflowDisplayCount());
 		assertTrue(layout.hasOverflow());
+	}
+
+	@Test
+	void cappedEntriesKeepTheFullTooltipLayout() {
+		var entries = Collections.nCopies(704, GroupPreviewEntry.ofRenderer((graphics, x, y) -> {}));
+		assertEquals(new PreviewTooltipComponent(entries).layout(),
+			new PreviewTooltipComponent(entries.subList(0, 30), 704).layout());
 	}
 }

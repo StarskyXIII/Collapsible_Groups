@@ -54,7 +54,7 @@ class JeiElementAbiTest {
 		GroupExpandState.load(expanded ? Set.of(GROUP_ID) : Set.of());
 		var preview = GroupPreviewEntry.ofRenderer((graphics, x, y) -> {});
 		var count = Component.literal("3 entries");
-		var header = new GroupHeaderElement(icon(), count, List.of(preview), () -> {});
+		var header = new GroupHeaderElement(icon(), count, new PreviewTooltipComponent(List.of(preview)), () -> {});
 		var tooltip = new JeiTooltip();
 
 		header.getTooltip(tooltip, null, null, null);
@@ -78,7 +78,7 @@ class JeiElementAbiTest {
 	@Test
 	void headerRetainsIngredientAndDoesNotOpenRecipes() {
 		var ingredient = icon();
-		IElement<GroupIcon> header = new GroupHeaderElement(ingredient, Component.empty(), List.of(), () -> {});
+		IElement<GroupIcon> header = new GroupHeaderElement(ingredient, Component.empty(), new PreviewTooltipComponent(List.of()), () -> {});
 		assertSame(ingredient, header.getTypedIngredient());
 		assertDoesNotThrow(() -> header.show(null, null, List.of()));
 	}

@@ -7,16 +7,16 @@ import net.minecraft.ReportedException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 /**
- * A single render call's item batch. Models and their overrides are resolved on every draw,
+ * A single render call's item batch. Models and their overrides are resolved for every batch,
  * with the same player context as GuiGraphics.renderItem; no visual state survives the frame.
  */
 final class GroupIconItemBatch implements AutoCloseable {
@@ -33,22 +33,23 @@ final class GroupIconItemBatch implements AutoCloseable {
 		});
 	}
 
-	/** Returns false when a custom renderer needs the original vanilla rendering boundary. */
-	boolean renderItem(ItemStack stack, int x, int y) {
-		if (stack.isEmpty()) return true;
+	/** Returns null when the item needs the original vanilla rendering boundary. */
+	@Nullable BakedModel batchModel(ItemStack stack) {
 		// ItemRenderer substitutes a different GUI model for these after getModel().
-		if (stack.is(Items.TRIDENT) || stack.is(Items.SPYGLASS)) return false;
-		ItemRenderer renderer = minecraft.getItemRenderer();
-		BakedModel model = renderer.getModel(stack, minecraft.level, minecraft.player, 0);
-		if (model.isCustomRenderer() || !GroupIconModelTransformSupport.canBatch(model)) return false;
+		if (stack.is(Items.TRIDENT) || stack.is(Items.SPYGLASS)) return null;
+		BakedModel model = minecraft.getItemRenderer().getModel(stack, minecraft.level, minecraft.player, 0);
+		if (model.isCustomRenderer() || !GroupIconModelTransformSupport.canBatch(model)) return null;
+		return model;
+	}
 
+	void renderItem(ItemStack stack, BakedModel model, int x, int y) {
 		lighting.prepare(!model.usesBlockLight());
 		graphics.pose().pushPose();
 		try {
 			graphics.pose().translate(x + 8, y + 8, 150);
 			graphics.pose().mulPoseMatrix(new Matrix4f().scaling(1.0F, -1.0F, 1.0F));
 			graphics.pose().scale(16.0F, 16.0F, 16.0F);
-			renderer.render(stack, ItemDisplayContext.GUI, false, graphics.pose(),
+			minecraft.getItemRenderer().render(stack, ItemDisplayContext.GUI, false, graphics.pose(),
 				graphics.bufferSource(), 0xF000F0, OverlayTexture.NO_OVERLAY, model);
 		} catch (Throwable throwable) {
 			CrashReport report = CrashReport.forThrowable(throwable, "Rendering item");
@@ -59,7 +60,6 @@ final class GroupIconItemBatch implements AutoCloseable {
 		} finally {
 			graphics.pose().popPose();
 		}
-		return true;
 	}
 
 	void beforeFallback() {

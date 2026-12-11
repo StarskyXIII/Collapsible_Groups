@@ -6,6 +6,7 @@ import com.starskyxiii.collapsible_groups.internal.query.IngredientCatalog;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,14 +44,29 @@ public final class GroupProjectionEngine {
 		GroupExpansionState expansionState,
 		Map<ViewerIngredientIdentity, String> ownership
 	) {
+		return project(search, expansionState, owners(ownership, groups), ownership);
+	}
+
+	public static Map<ViewerIngredientIdentity, GroupDefinition> owners(
+		Map<ViewerIngredientIdentity, String> ownership,
+		List<GroupDefinition> groups
+	) {
 		Map<String, GroupDefinition> groupsById = new LinkedHashMap<>();
 		for (GroupDefinition group : groups) groupsById.put(group.id(), group);
-		Map<ViewerIngredientIdentity, GroupDefinition> owners = new LinkedHashMap<>();
+		Map<ViewerIngredientIdentity, GroupDefinition> owners = new HashMap<>();
 		ownership.forEach((identity, groupId) -> {
 			GroupDefinition group = groupsById.get(groupId);
 			if (group != null && com.starskyxiii.collapsible_groups.group.GroupRepository.isActive(group)) owners.put(identity, group);
 		});
+		return owners;
+	}
 
+	public static <E> ViewerProjection<E> project(
+		ViewerSearchSnapshot<E> search,
+		GroupExpansionState expansionState,
+		Map<ViewerIngredientIdentity, GroupDefinition> owners,
+		Map<ViewerIngredientIdentity, String> ownership
+	) {
 		Map<String, GroupDefinition> ownedGroups = new LinkedHashMap<>();
 		Map<String, List<ViewerIngredient<E>>> items = new LinkedHashMap<>();
 		Map<String, List<ViewerIngredient<E>>> fluids = new LinkedHashMap<>();
@@ -161,7 +177,7 @@ public final class GroupProjectionEngine {
 				}
 			}
 		});
-		return Collections.unmodifiableMap(new LinkedHashMap<>(result));
+		return Collections.unmodifiableMap(result);
 	}
 
 	private static boolean shouldUngroupForSearch(ViewerSearchSnapshot<?> search, int childCount) {

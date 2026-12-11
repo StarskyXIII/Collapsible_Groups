@@ -3,10 +3,17 @@ package com.starskyxiii.collapsible_groups.compat.jei;
 import com.starskyxiii.collapsible_groups.group.GroupChangeEvent;
 import com.starskyxiii.collapsible_groups.group.GroupDefinition;
 import com.starskyxiii.collapsible_groups.group.filter.GroupFilter;
+import com.starskyxiii.collapsible_groups.ingredient.ItemStackIngredientView;
 import com.starskyxiii.collapsible_groups.viewer.GroupProjectionEngine;
+import com.starskyxiii.collapsible_groups.viewer.ViewerIngredient;
+import com.starskyxiii.collapsible_groups.viewer.ViewerIngredientIdentity;
 import com.starskyxiii.collapsible_groups.viewer.ViewerIngredientUniverse;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.runtime.IIngredientManager;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
@@ -96,6 +103,28 @@ class JeiProjectableSnapshotTest {
         assertTrue(index.projectableSnapshot().isEmpty());
         index.onGroupChange(GroupChangeEvent.Kind.FULL, List.of(group("stable")));
         assertTrue(index.projectableSnapshot().isEmpty());
+    }
+
+    @Test void enabledChangesImmediatelyReplaceCachedOwners() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var index = new JeiViewerGroupIndex(Runnable::run);
+        var identity = new ViewerIngredientIdentity("item", "minecraft:stone");
+        var stack = new ItemStack(Items.STONE);
+        var entry = new ViewerIngredient<>(identity, ViewerIngredient.Kind.ITEM, stack, new ItemStackIngredientView(stack));
+        var filter = new GroupFilter.Id("item", "minecraft:stone");
+        var high = new GroupDefinition("high", "High", true, filter).withPriority(10);
+        var low = new GroupDefinition("low", "Low", true, filter);
+        var candidates = GroupProjectionEngine.buildCandidateIndex(new ViewerIngredientUniverse<>(List.of(entry)), List.of(low, high));
+        index.publishGeneration(new JeiViewerGroupIndex.Generation(candidates,
+            Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), context()));
+
+        assertSame(high, index.projectableSnapshot().orElseThrow().owners().get(identity));
+        var disabledHigh = high.withEnabled(false);
+        index.onGroupChange(GroupChangeEvent.Kind.ENABLED, List.of(disabledHigh, low));
+        assertSame(low, index.projectableSnapshot().orElseThrow().owners().get(identity));
+        index.onGroupChange(GroupChangeEvent.Kind.ENABLED, List.of(disabledHigh, low.withEnabled(false)));
+        assertTrue(index.projectableSnapshot().orElseThrow().owners().isEmpty());
     }
 
     private static GroupDefinition group(String id) { return new GroupDefinition(id, id, true, new GroupFilter.Id("item", "test:one")); }
