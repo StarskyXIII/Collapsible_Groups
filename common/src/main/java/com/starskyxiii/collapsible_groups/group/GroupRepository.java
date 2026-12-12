@@ -89,6 +89,9 @@ public final class GroupRepository {
 
 	public static GroupResourceData resourceData() { return SERVICE.resources(); }
 
+	/** Changes with every repository publication without retaining its group data. */
+	public static Object publicationToken() { return SERVICE.publicationToken(); }
+
 	public static GroupSource sourceOf(String id) {
 		GroupOrigin origin = SERVICE.resources().origin(id);
 		if (origin != null) return origin.source();

@@ -1,5 +1,6 @@
 package com.starskyxiii.collapsible_groups.compat.emi;
 
+import com.google.gson.JsonNull;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
@@ -29,5 +30,7 @@ class EmiIdentityNormalizerTest {
 		assertEquals("emi_class:example.ChemicalStack", result.typeId());
 		assertEquals("mod:oxygen|components={}", result.valueId());
 		assertFalse(result.serializable());
+		assertEquals(result, EmiIdentityNormalizer.identify(EmiIdentityNormalizer.StandardKind.CUSTOM,
+			JsonNull.INSTANCE, "example.ChemicalStack", "mod:oxygen", "components={}"));
 	}
 }

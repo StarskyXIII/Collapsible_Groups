@@ -1,11 +1,16 @@
 package com.starskyxiii.collapsible_groups.compat.emi;
 
+import com.starskyxiii.collapsible_groups.group.GroupChangeEvent;
 import com.starskyxiii.collapsible_groups.group.GroupDefinition;
+import com.starskyxiii.collapsible_groups.group.GroupRepository;
+import com.starskyxiii.collapsible_groups.group.GroupRepositoryTestAccess;
 import com.starskyxiii.collapsible_groups.group.filter.GroupFilter;
 import com.starskyxiii.collapsible_groups.ingredient.IngredientView;
+import com.starskyxiii.collapsible_groups.viewer.GroupProjectionEngine;
 import com.starskyxiii.collapsible_groups.viewer.ViewerIngredient;
 import com.starskyxiii.collapsible_groups.viewer.ViewerIngredientIdentity;
 import com.starskyxiii.collapsible_groups.viewer.ViewerIngredientUniverse;
+import com.starskyxiii.collapsible_groups.viewer.ViewerSearchSnapshot;
 import dev.emi.emi.api.stack.EmiIngredient;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
@@ -19,6 +24,73 @@ import java.util.concurrent.Executor;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EmiViewerGroupIndexTest {
+	@Test void projectionOwnershipFollowsOverlappingGroupsAcrossPolicyAndCandidateChanges() {
+		var executor = new ControlledExecutor();
+		var index = new EmiViewerGroupIndex(executor);
+		var first = ingredient("first", "test:stone");
+		var second = ingredient("second", "test:stone");
+		var universe = new ViewerIngredientUniverse<>(List.of(first, second, ingredient("dirt", "test:dirt")));
+		var high = group("__default_high", "test:stone").withPriority(10);
+		var low = group("low", "test:stone");
+		GroupRepositoryTestAccess.replace(List.of(high, low));
+		try {
+			index.requestRebuild(1, universe, List.of(high, low));
+			executor.runNext();
+			var initial = index.projectableSnapshot().orElseThrow();
+			var warmed = assertProjectionOwner(index, initial, first.identity(), high);
+			assertSame(warmed, index.projectionOwnership(initial));
+
+			var resources = GroupRepository.resourceData();
+			GroupRepositoryTestAccess.replaceResources(resources, false);
+			assertSame(initial, index.projectableSnapshot().orElseThrow());
+			assertProjectionOwner(index, initial, first.identity(), low);
+			GroupRepositoryTestAccess.replaceResources(resources, true);
+			assertProjectionOwner(index, initial, first.identity(), high);
+
+			index.onGroupChange(GroupChangeEvent.Kind.ENABLED, List.of(high.withEnabled(false), low));
+			var disabled = index.projectableSnapshot().orElseThrow();
+			var disabledTables = assertProjectionOwner(index, disabled, first.identity(), low);
+			index.projectionOwnership(initial);
+			assertSame(disabledTables, index.projectionOwnership(disabled));
+
+			var edited = high.withFilter(new GroupFilter.Id("item", "test:dirt"));
+			index.onGroupChange(GroupChangeEvent.Kind.FULL, List.of(edited, low));
+			var pending = index.projectableSnapshot().orElseThrow();
+			assertEquals(List.of(low), pending.groups());
+			assertProjectionOwner(index, pending, first.identity(), low);
+			executor.runNext();
+			var complete = index.projectableSnapshot().orElseThrow();
+			assertProjectionOwner(index, complete, universe.ordered().getLast().identity(), edited);
+
+			index.onGroupChange(GroupChangeEvent.Kind.KUBEJS_REPLACE, List.of(low));
+			assertTrue(index.projectableSnapshot().isEmpty());
+			executor.runNext();
+			var replacement = index.projectableSnapshot().orElseThrow();
+			assertProjectionOwner(index, replacement, first.identity(), low);
+			index.reset();
+			assertTrue(index.projectableSnapshot().isEmpty());
+		} finally {
+			GroupRepositoryTestAccess.replace(List.of());
+		}
+	}
+
+	private static EmiViewerGroupIndex.ProjectionOwnership assertProjectionOwner(EmiViewerGroupIndex index,
+		EmiViewerGroupIndex.ProjectableSnapshot projectable, ViewerIngredientIdentity identity, GroupDefinition owner) {
+		var tables = index.projectionOwnership(projectable);
+		assertEquals(owner.id(), tables.ownership().get(identity));
+		assertEquals(owner, tables.owners().get(identity));
+		var all = projectable.universe().ordered();
+		var expanded = new ViewerSearchSnapshot<>("", all, true, 2);
+		var ungrouped = new ViewerSearchSnapshot<>("stone", all.subList(0, 2), true, 3);
+		for (var search : List.of(expanded, ungrouped)) {
+			var expected = GroupProjectionEngine.project(projectable.universe(), search, projectable.groups(),
+				id -> true, projectable.candidates());
+			var actual = GroupProjectionEngine.project(search, id -> true, tables.owners(), tables.ownership());
+			assertEquals(expected, actual);
+		}
+		return tables;
+	}
+
     @Test void pendingProjectionRetainsOnlyCurrentReusableGroupsAndNeverPublishesSupersededWork() {
         var executor = new ControlledExecutor();
         var active = new java.util.concurrent.atomic.AtomicBoolean(true);

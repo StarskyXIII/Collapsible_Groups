@@ -30,8 +30,15 @@ final class GroupService {
 		GroupCatalog.Snapshot all,
 		GroupResourceData resources,
 		boolean builtinsEnabled,
-		Map<String, GroupSource> winningSources
+		Map<String, GroupSource> winningSources,
+		Object publicationToken
 	) {
+		private Snapshot(Map<SourceKey, List<GroupDefinition>> sources, Set<SourceKey> appliedSources,
+			GroupCatalog.Snapshot managed, GroupCatalog.Snapshot all, GroupResourceData resources,
+			boolean builtinsEnabled, Map<String, GroupSource> winningSources) {
+			this(sources, appliedSources, managed, all, resources, builtinsEnabled, winningSources, new Object());
+		}
+
 		private static Snapshot empty() {
 			GroupCatalog.Snapshot empty = GroupCatalog.Snapshot.from(List.of());
 			return new Snapshot(Map.of(), Set.of(), empty, empty, GroupResourceData.empty(), true, Map.of());
@@ -49,6 +56,7 @@ final class GroupService {
 
 	GroupResourceData resources() { return snapshot.resources(); }
 	boolean builtinsEnabled() { return snapshot.builtinsEnabled(); }
+	Object publicationToken() { return snapshot.publicationToken(); }
 
 	synchronized boolean replaceManaged(GroupResourceData incoming, Map<String, Boolean> enabledOverrides, boolean enabled) {
 		if (incoming.rejected()) {

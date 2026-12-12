@@ -2,6 +2,7 @@ package com.starskyxiii.collapsible_groups.compat.emi;
 
 import com.starskyxiii.collapsible_groups.group.GroupChangeEvent;
 import com.starskyxiii.collapsible_groups.group.GroupDefinition;
+import com.starskyxiii.collapsible_groups.group.GroupRepository;
 import com.starskyxiii.collapsible_groups.compat.jei.runtime.PerformanceTrace;
 import com.starskyxiii.collapsible_groups.viewer.GroupCandidateIndex;
 import com.starskyxiii.collapsible_groups.viewer.GroupIndexUpdate;
@@ -20,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +60,14 @@ public final class EmiViewerGroupIndex implements ViewerGroupIndex {
 
     private volatile @Nullable ProjectableSnapshot projectable;
 
+	record ProjectionOwnership(Map<ViewerIngredientIdentity, String> ownership,
+		Map<ViewerIngredientIdentity, GroupDefinition> owners) {}
+
+	private record CachedOwnership(ProjectableSnapshot snapshot, Object repositoryToken, ProjectionOwnership tables) {}
+
+	// Published under the index monitor and cleared whenever projectable is replaced.
+	private volatile @Nullable CachedOwnership cachedOwnership;
+
 	private final Executor executor;
 	private final java.util.function.BooleanSupplier runtimeCurrent;
 	private volatile @Nullable Generation published;
@@ -86,6 +96,7 @@ public final class EmiViewerGroupIndex implements ViewerGroupIndex {
 	}
 
 	public synchronized void updateSource(long epoch, ViewerIngredientUniverse<EmiIngredient> universe) {
+		if (epoch != sourceEpoch || universe.sourceToken() != sourceUniverse.sourceToken()) cachedOwnership = null;
 		sourceEpoch = epoch;
 		sourceUniverse = universe;
 	}
@@ -193,12 +204,35 @@ public final class EmiViewerGroupIndex implements ViewerGroupIndex {
 	@Override public CompletableFuture<Void> whenReady() { return readyFuture; }
 
     public synchronized Optional<ProjectableSnapshot> projectableSnapshot() {
-        return runtimeCurrent.getAsBoolean() && projectable != null && projectable.epoch() == sourceEpoch
-            && projectable.universe().sourceToken() == sourceUniverse.sourceToken()
-            ? Optional.of(projectable) : Optional.empty();
+        return Optional.ofNullable(currentProjectable());
     }
 
+	private @Nullable ProjectableSnapshot currentProjectable() {
+		var current = projectable;
+		return runtimeCurrent.getAsBoolean() && current != null && current.epoch() == sourceEpoch
+			&& current.universe().sourceToken() == sourceUniverse.sourceToken() ? current : null;
+	}
+
+	ProjectionOwnership projectionOwnership(ProjectableSnapshot snapshot) {
+		Object repositoryToken = GroupRepository.publicationToken();
+		var cached = cachedOwnership;
+		if (cached != null && cached.snapshot() == snapshot && cached.repositoryToken() == repositoryToken
+			&& snapshot == currentProjectable()) return cached.tables();
+
+		var ownership = GroupProjectionEngine.resolveOwnership(snapshot.candidates(), snapshot.groups());
+		var tables = new ProjectionOwnership(ownership,
+			Collections.unmodifiableMap(GroupProjectionEngine.owners(ownership, snapshot.groups())));
+		synchronized (this) {
+			// A repository publication can precede its group change event or occur between the two passes.
+			if (snapshot == currentProjectable() && GroupRepository.publicationToken() == repositoryToken) {
+				cachedOwnership = new CachedOwnership(snapshot, repositoryToken, tables);
+			}
+		}
+		return tables;
+	}
+
     private void refreshProjectable() {
+        cachedOwnership = null;
         Generation current = published;
         if (current == null || current.epoch() != sourceEpoch
             || current.universe().sourceToken() != sourceUniverse.sourceToken()) {
@@ -277,6 +311,7 @@ public final class EmiViewerGroupIndex implements ViewerGroupIndex {
 			case SOURCE_RELOAD, KUBEJS_REPLACE -> {
 				published = null;
                 projectable = null;
+				cachedOwnership = null;
 				requestRebuild(sourceEpoch, sourceUniverse, groups);
 			}
 			case ENABLED, STRUCTURE -> { refreshProjectable(); revision++; }
@@ -288,6 +323,7 @@ public final class EmiViewerGroupIndex implements ViewerGroupIndex {
 		rebuildRequested = false;
 		published = null;
         projectable = null;
+		cachedOwnership = null;
 		for (CompletableFuture<Void> waiter : drainReadinessWaiters()) waiter.completeExceptionally(failure);
 		if (!readyFuture.isDone()) readyFuture.completeExceptionally(failure);
 		revision++;
@@ -298,6 +334,7 @@ public final class EmiViewerGroupIndex implements ViewerGroupIndex {
 		requestedBuildGeneration++;
 		published = null;
         projectable = null;
+		cachedOwnership = null;
 		sourceUniverse = emptyUniverse();
 		currentGroups = List.of();
 		readyFuture = new CompletableFuture<>();

@@ -13,7 +13,6 @@ import com.starskyxiii.collapsible_groups.ingredient.ItemStackIngredientView;
 import com.starskyxiii.collapsible_groups.ingredient.GroupItemSelector;
 import com.starskyxiii.collapsible_groups.persistence.GroupExpandState;
 import com.starskyxiii.collapsible_groups.platform.Services;
-import com.starskyxiii.collapsible_groups.viewer.GroupCandidateIndex;
 import com.starskyxiii.collapsible_groups.viewer.GroupProjectionEngine;
 import com.starskyxiii.collapsible_groups.viewer.ViewerAdapter;
 import com.starskyxiii.collapsible_groups.viewer.ViewerBookmarkPolicy;
@@ -139,7 +138,6 @@ public final class EmiViewerAdapter implements ViewerAdapter<EmiIngredient, Clie
 		var projectable = groupIndex.projectableSnapshot().orElse(null);
         if (projectable == null || projectable.epoch() != bootstrapGate.epoch()
             || projectable.universe().sourceToken() != bootstrapContext.universe().sourceToken()) return original;
-        GroupCandidateIndex ownership = projectable.candidates();
 		List<ViewerIngredient<EmiIngredient>> filtered = new ArrayList<>(original.size());
 		for (EmiIngredient ingredient : original) {
 			ViewerIngredient<EmiIngredient> mapped = bootstrapContext.resolve(ingredient);
@@ -154,9 +152,9 @@ public final class EmiViewerAdapter implements ViewerAdapter<EmiIngredient, Clie
 		ViewerSearchSnapshot<EmiIngredient> snapshot = new ViewerSearchSnapshot<>(searchText, filtered,
 			Services.CONFIG.searchUngroupSmallGroups(), Services.CONFIG.searchUngroupThreshold());
 		if (searchPanel) searchState.update(snapshot);
-		List<GroupDefinition> groups = projectable.groups();
+		var ownership = groupIndex.projectionOwnership(projectable);
 		ViewerProjection<EmiIngredient> projection = GroupProjectionEngine.project(
-			projectable.universe(), snapshot, groups, GroupExpandState::isExpandedById, ownership);
+			snapshot, GroupExpandState::isExpandedById, ownership.owners(), ownership.ownership());
 		List<EmiIngredient> display = new ArrayList<>();
 		for (EmiProjectionTranslation.Entry<EmiIngredient> translated : EmiProjectionTranslation.classify(projection)) {
 			ViewerProjection.DisplayEntry<EmiIngredient> entry = translated.displayEntry();
@@ -337,7 +335,8 @@ public final class EmiViewerAdapter implements ViewerAdapter<EmiIngredient, Clie
 			: key instanceof Fluid ? EmiIdentityNormalizer.StandardKind.FLUID
 			: EmiIdentityNormalizer.StandardKind.CUSTOM;
 		var identity = EmiIdentityNormalizer.identify(standardKind, serialized, stack.getClass().getName(),
-			stack.getId().toString(), canonicalExtraData(stack.getComponentChanges()));
+			stack.getId().toString(), serialized == null || serialized.isJsonNull()
+				? canonicalExtraData(stack.getComponentChanges()) : null);
 		if (!identity.serializable() && fallbackWarnings.add(identity.typeId())) {
 			Constants.LOG.warn("[CollapsibleGroups] EMI stack type {} has no serializer; using an unstable class/id identity for persistence.", identity.typeId());
 		}
