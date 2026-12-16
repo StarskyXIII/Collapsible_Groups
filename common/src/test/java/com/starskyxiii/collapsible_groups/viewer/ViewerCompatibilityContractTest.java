@@ -20,14 +20,6 @@ class ViewerCompatibilityContractTest {
 	}
 
 	@Test
-	void forgeMetadataKeepsJeiOptionalWithDeclaredMinimumVersion() throws IOException {
-		String block = jeiDependencyBlock("forge/src/main/resources/META-INF/mods.toml");
-		assertTrue(block.contains("side = \"CLIENT\""));
-		assertTrue(block.contains("mandatory = false"));
-		assertTrue(block.contains("versionRange = \"[${jei_version},)\""));
-	}
-
-	@Test
 	void neoForgeMetadataKeepsJeiOptionalWithoutLoaderVersionGate() throws IOException {
 		String block = jeiDependencyBlock("neoforge/src/main/resources/META-INF/neoforge.mods.toml");
 		assertTrue(block.contains("side = \"CLIENT\""));
@@ -45,8 +37,7 @@ class ViewerCompatibilityContractTest {
 		assertTrue(plugin.contains("environment.selectedViewer()"));
 		assertFalse(plugin.contains("TooManyRecipeViewers"));
 
-		String entrypointName = loader.equals("fabric") ? "CollapsibleGroupsFabric.java"
-			: loader.equals("forge") ? "CollapsibleGroupsForge.java" : "CollapsibleGroups.java";
+		String entrypointName = loader.equals("fabric") ? "CollapsibleGroupsFabric.java" : "CollapsibleGroups.java";
 		String entrypoint = Files.readString(loaderRoot.resolve(
 			"src/main/java/com/starskyxiii/collapsible_groups/" + entrypointName));
 		int guard = entrypoint.indexOf("requireCompatibleSelectedViewer()");
