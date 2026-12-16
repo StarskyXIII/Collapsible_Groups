@@ -10,9 +10,10 @@ export async function occupied(port) {
 
 export async function assertFreePort(port) {
  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid test port: '+port);
- return new Promise((resolve,reject)=>{
+ await new Promise((resolve,reject)=>{
   const server=net.createServer();
   server.once('error',error=>reject(new Error('Cannot bind test port '+port,{cause:error})));
   server.listen({host:'127.0.0.1',port,exclusive:true},()=>server.close(error=>error?reject(error):resolve()));
  });
+ if(await occupied(port))throw Error('Test port '+port+' is occupied');
 }
