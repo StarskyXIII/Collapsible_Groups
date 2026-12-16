@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "refmap": "cgbridgeprobe.refmap.json",
+  "package": "com.starskyxiii.cgbridgeprobe.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "com.starskyxiii.cgbridgeprobe.ProbePlugin",
+  "client": [
+    "ObservationMixin",
+    "SourceCellMixin",
+    "JeiGridMixin",
+    "JeiSearchMixin",
+    "JeiButtonMixin",
+    "EmiSpaceMixin",
+    "EmiDrawMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

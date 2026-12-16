@@ -1,0 +1,22 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+[[mods]]
+modId="cgbridgeprobe"
+version="0.1.0"
+displayName="Collapsible Groups Test Probe"
+[[dependencies.cgbridgeprobe]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.23,48)"
+side="CLIENT"
+[[dependencies.cgbridgeprobe]]
+modId="clientdevbridge"
+mandatory=true
+versionRange="[1.0.0-unified.1]"
+side="CLIENT"
+[[dependencies.cgbridgeprobe]]
+modId="collapsible_groups"
+mandatory=true
+versionRange="[@CG_VERSION@]"
+side="CLIENT"

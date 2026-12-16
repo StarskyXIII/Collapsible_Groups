@@ -1,0 +1,66 @@
+{
+  "minecraft": "1.20.1",
+  "forge": "47.4.23",
+  "fabricLoader": "0.19.5",
+  "mods": {
+    "forge_bridge": {
+      "loader": "forge",
+      "modId": "clientdevbridge",
+      "version": "1.0.0-unified.1",
+      "file": "clientdevbridge-1.20.1-forge-1.0.0-unified.1-DEV-production.jar",
+      "sha256": "eb7f6d7a29bdae3840cbc8a06928ecdc20cbb59ba3424b30b83597bac18ed78c"
+    },
+    "forge_jei": {
+      "loader": "forge",
+      "modId": "jei",
+      "version": "15.74.0.225",
+      "file": "jei-1.20.1-forge-15.74.0.225.jar",
+      "sha256": "fc08b18dda621c71deaa186b0997b8dd6b8253bde3f28f2e12fee54d61448524",
+      "url": "https://maven.blamejared.com/mezz/jei/jei-1.20.1-forge/15.74.0.225/jei-1.20.1-forge-15.74.0.225.jar"
+    },
+    "forge_emi": {
+      "loader": "forge",
+      "modId": "emi",
+      "version": "1.1.24+1.20.1+forge",
+      "file": "emi-forge-1.1.24+1.20.1.jar",
+      "sha256": "92784dcf5222d72983a420c90f2e9240468ee0fece96f757c82d7884b6cbdb72",
+      "url": "https://maven.terraformersmc.com/releases/dev/emi/emi-forge/1.1.24+1.20.1/emi-forge-1.1.24+1.20.1.jar"
+    },
+    "fabric_bridge": {
+      "loader": "fabric",
+      "modId": "clientdevbridge",
+      "version": "1.0.0-unified.1",
+      "file": "clientdevbridge-1.20.1-fabric-1.0.0-unified.1-DEV.jar",
+      "sha256": "453dd4d098300fbeff90c14de455d5bcb36268867ffe4d0c0e8ecdc16fd84527"
+    },
+    "fabric_jei": {
+      "loader": "fabric",
+      "modId": "jei",
+      "version": "15.74.0.225",
+      "file": "jei-1.20.1-fabric-15.74.0.225.jar",
+      "sha256": "2ccf51c6f621d59c9ef04d2f49f9581e7299e9c74d3ab1a8a00acf4074125f62",
+      "url": "https://maven.blamejared.com/mezz/jei/jei-1.20.1-fabric/15.74.0.225/jei-1.20.1-fabric-15.74.0.225.jar"
+    },
+    "fabric_emi": {
+      "loader": "fabric",
+      "modId": "emi",
+      "version": "1.1.24+1.20.1+fabric",
+      "file": "emi-fabric-1.1.24+1.20.1.jar",
+      "sha256": "537b062e0dc6f028cf84cf66a473ed1b8842219a708d17cdb292401441b0f367",
+      "url": "https://maven.terraformersmc.com/releases/dev/emi/emi-fabric/1.1.24+1.20.1/emi-fabric-1.1.24+1.20.1.jar"
+    },
+    "fabric-api": {
+      "loader": "fabric",
+      "modId": "fabric-api",
+      "version": "0.92.12+1.20.1",
+      "file": "fabric-api-0.92.12+1.20.1.jar",
+      "sha256": "4197ff4fbdac13cffccd267c1bc59e9fbabb2b5683a9d5f8023f4b5ea16a1c1e",
+      "url": "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.92.12+1.20.1/fabric-api-0.92.12+1.20.1.jar"
+    }
+  },
+  "bridgeSource": {
+    "repository": "https://github.com/StarskyXIII/ClientDevBridge",
+    "branch": "custom/1.20.1",
+    "revision": "19a091bb43eea34d50c81c6e2066905865462133"
+  }
+}

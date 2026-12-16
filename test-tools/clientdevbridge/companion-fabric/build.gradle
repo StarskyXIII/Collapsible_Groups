@@ -1,0 +1,37 @@
+plugins {
+ id 'java'
+ id 'fabric-loom' version '1.18.2'
+}
+group='com.starskyxiii'
+version='0.1.0'
+base.archivesName='cg-bridge-probe-1.20.1-fabric'
+repositories { mavenCentral(); maven { url='https://maven.fabricmc.net/' } }
+dependencies {
+ minecraft 'com.mojang:minecraft:1.20.1'
+ mappings loom.officialMojangMappings()
+ modImplementation 'net.fabricmc:fabric-loader:0.19.5'
+ modCompileOnly 'net.fabricmc.fabric-api:fabric-api:0.92.12+1.20.1'
+ modCompileOnly fileTree('libs') {include '*.jar'; exclude 'fabric-api-*.jar'}
+}
+sourceSets.main.java {
+ srcDir '../companion-common/src/main/java'
+}
+processResources {
+ from('../companion-common/src/main/resources') {
+  include 'cgbridgeprobe.mixins.json'
+ }
+}
+loom {mixin {useLegacyMixinAp=true;defaultRefmapName='cgbridgeprobe.refmap.json'}}
+java.toolchain.languageVersion=JavaLanguageVersion.of(17)
+tasks.withType(JavaCompile).configureEach {options.encoding='UTF-8';options.release=17}
+
+// Keep the probe's exact product dependency in sync with the checkout being tested.
+def cgProperties = new Properties()
+file('../../../gradle.properties').withInputStream { cgProperties.load(it) }
+def cgVersion = cgProperties.getProperty('version')
+tasks.named('processResources') {
+ inputs.property('cgVersion', cgVersion)
+ filesMatching('fabric.mod.json') {
+  filter { line -> line.replace('@CG_VERSION@', cgVersion) }
+ }
+}

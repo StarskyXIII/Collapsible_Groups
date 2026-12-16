@@ -1,0 +1,9 @@
+/local.json
+/profiles/*.json
+/evidence/
+/staging/
+/*.lock
+/companion-forge/libs/
+/companion-fabric/libs/
+/observe-*.json
+/baselines/

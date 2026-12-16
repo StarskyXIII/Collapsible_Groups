@@ -1,0 +1,15 @@
+{
+  "java": "<path-to-java-17-executable>",
+  "prism": "<path-to-prism-agent-launch.exe>",
+  "prismData": "<isolated-prism-data-directory>",
+  "instanceSuffix": "<unique-run-suffix>",
+  "dependencyFiles": {
+    "forge_bridge": "<path-to-clientdevbridge-1.20.1-forge-1.0.0-unified.1-DEV-production.jar>",
+    "forge_jei": "<path-to-jei-1.20.1-forge-15.74.0.225.jar>",
+    "forge_emi": "<path-to-emi-forge-1.1.24+1.20.1.jar>",
+    "fabric_bridge": "<path-to-clientdevbridge-1.20.1-fabric-1.0.0-unified.1-DEV.jar>",
+    "fabric_jei": "<path-to-jei-1.20.1-fabric-15.74.0.225.jar>",
+    "fabric_emi": "<path-to-emi-fabric-1.1.24+1.20.1.jar>",
+    "fabric-api": "<path-to-fabric-api-0.92.12+1.20.1.jar>"
+  }
+}

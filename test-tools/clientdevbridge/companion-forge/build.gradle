@@ -1,0 +1,29 @@
+plugins { id 'java'; id 'net.neoforged.moddev.legacyforge' version '2.0.140' }
+group = 'com.starskyxiii'
+version = '0.1.0'
+base.archivesName = 'cg-bridge-probe-1.20.1-forge'
+legacyForge { enable { forgeVersion = '1.20.1-47.4.23' }; mods { cgbridgeprobe { sourceSet sourceSets.main } } }
+sourceSets.main {
+ java.srcDir '../companion-common/src/main/java'
+ resources.srcDir '../companion-common/src/main/resources'
+}
+repositories { mavenCentral() }
+dependencies {
+ annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+ compileOnly fileTree('libs') { include '*.jar' }
+}
+mixin { add sourceSets.main, 'cgbridgeprobe.refmap.json'; config('cgbridgeprobe.mixins.json') }
+jar { manifest { attributes['MixinConfigs'] = 'cgbridgeprobe.mixins.json' } }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 17 }
+
+// Keep the probe's exact product dependency in sync with the checkout being tested.
+def cgProperties = new Properties()
+file('../../../gradle.properties').withInputStream { cgProperties.load(it) }
+def cgVersion = cgProperties.getProperty('version')
+tasks.named('processResources') {
+ inputs.property('cgVersion', cgVersion)
+ filesMatching('META-INF/mods.toml') {
+  filter { line -> line.replace('@CG_VERSION@', cgVersion) }
+ }
+}
