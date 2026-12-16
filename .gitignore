@@ -38,3 +38,5 @@ note
 /docs/
 .reference
 .vscode
+
+.eclipse/

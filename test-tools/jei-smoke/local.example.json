@@ -1,8 +1,8 @@
 {
-  "prism": "C:/path/to/PrismLauncher/prismlauncher.exe",
-  "prismData": "C:/path/to/PrismLauncher/data",
-  "java": "C:/path/to/jdk-17/bin/javaw.exe",
+  "prism": "<path-to-prism-agent-launch.exe>",
+  "prismData": "<prism-data-directory>",
+  "java": "<path-to-java-17-executable>",
   "instanceSuffix": "unique-run-name",
-  "forge": { "jei": "C:/path/to/jei-forge.jar" },
-  "fabric": { "jei": "C:/path/to/jei-fabric.jar", "api": "C:/path/to/fabric-api.jar" }
+  "forge": { "jei": "<forge-jei-jar>" },
+  "fabric": { "jei": "<fabric-jei-jar>", "api": "<fabric-api-jar>" }
 }

@@ -1,6 +1,6 @@
 import {occupied} from './ports.mjs';
 import fs from 'node:fs/promises';import path from 'node:path';import {randomUUID,createHash} from 'node:crypto';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
-const root=path.dirname(fileURLToPath(import.meta.url));const local=JSON.parse(await fs.readFile(path.join(root,'local.json'),'utf8'));
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');const local=JSON.parse(await fs.readFile(path.join(root,'local.json'),'utf8'));
 const hash=b=>createHash('sha256').update(b).digest('hex');const props=Object.fromEntries((await fs.readFile(path.join(root,'../../gradle.properties'),'utf8')).split(/\r?\n/).filter(l=>l.includes('=')&&!l.startsWith('#')).map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1)]));
 await fs.mkdir(path.join(root,'profiles'),{recursive:true});
 for(const loader of process.argv.slice(2)){
@@ -17,7 +17,7 @@ for(const loader of process.argv.slice(2)){
  const config=path.join(game,'config/collapsiblegroups/groups');await fs.mkdir(config,{recursive:true});
  await fs.writeFile(path.join(config,'jei_smoke_latest.json'),JSON.stringify({id:'jei_smoke_latest',name:{key:'group.jei_smoke_latest',fallback:'JEI smoke latest'},enabled:true,filter:{any:['stone','dirt','grass_block'].map(id=>({type:'item',id:'minecraft:'+id}))}}));
  await fs.writeFile(path.join(game,'options.txt'),'lang:en_us\nguiScale:2\npauseOnLostFocus:false\nmaxFps:60\nrenderDistance:4\nsimulationDistance:5\nenableVsync:false\nonboardAccessibility:false\nsoundCategory_master:0.0\ntutorialStep:none\n');
- const args='-Dfile.encoding=UTF-8 -Djdk.net.unixdomain.tmpdir=D:/cg-bridge-no-socket -Dcgsmoke.enabled=true -Dcgsmoke.session='+session+' -Dcgsmoke.port='+port;
+ const args='-Dfile.encoding=UTF-8 -Dcgsmoke.enabled=true -Dcgsmoke.session='+session+' -Dcgsmoke.port='+port;
  await fs.writeFile(path.join(staging,'instance.cfg'),['[General]','ConfigVersion=1.3','InstanceType=OneSix','name='+instance,'OverrideJavaLocation=true','JavaPath='+local.java,'AutomaticJava=false','OverrideJavaArgs=true','JvmArgs="'+args+'"','OverrideMemory=true','MinMemAlloc=1024','MaxMemAlloc=4096','OverrideWindow=true','MinecraftWinWidth=1280','MinecraftWinHeight=800','LaunchMaximized=false','OverrideCommands=true','PreLaunchCommand=','PostExitCommand=','WrapperCommand=','ShowConsole=false','ShowConsoleOnError=true','UseAccountForInstance=false'].join('\n')+'\n');
  await fs.rename(staging,target);await fs.writeFile(path.join(root,'profiles',loader+'.json'),JSON.stringify(manifest,null,2));console.log(JSON.stringify({loader,instance,jei:props.jei_version}));
 }

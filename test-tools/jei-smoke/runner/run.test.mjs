@@ -7,7 +7,7 @@ import http from 'node:http';
 import {spawn} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 
-const minecraft=(await fs.readFile(new URL('../../gradle.properties',import.meta.url),'utf8')).match(/^minecraft_version=(.+)$/m)[1].trim();
+const minecraft=(await fs.readFile(new URL('../../../gradle.properties',import.meta.url),'utf8')).match(/^minecraft_version=(.+)$/m)[1].trim();
 const listen=server=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
 const close=server=>new Promise((resolve,reject)=>{server.closeAllConnections?.();server.close(error=>error?reject(error):resolve());});
 
@@ -16,7 +16,8 @@ async function fixture(run) {
  const directory=await fs.mkdtemp(path.join(temporaryRoot,'cg-smoke-runner-'));
  assert.equal(path.dirname(directory),temporaryRoot);
  try {
-  for(const file of ['run.mjs','ports.mjs'])await fs.copyFile(new URL(file,import.meta.url),path.join(directory,file));
+  await fs.mkdir(path.join(directory,'runner'));
+  for(const file of ['run.mjs','ports.mjs'])await fs.copyFile(new URL(file,import.meta.url),path.join(directory,'runner',file));
   const gameDir=path.join(directory,'minecraft');await fs.mkdir(path.join(gameDir,'mods'),{recursive:true});
   const bytes=Buffer.from('unit-test artifact; never loaded by Minecraft');
   await fs.writeFile(path.join(gameDir,'mods/test.jar'),bytes);
@@ -27,7 +28,7 @@ async function fixture(run) {
    await fs.writeFile(path.join(directory,'local.json'),JSON.stringify({prism:process.execPath,prismData:directory}));
    await fs.writeFile(path.join(directory,'profiles/forge.json'),JSON.stringify(manifest));
    const result=await new Promise((resolve,reject)=>{
-    const child=spawn(process.execPath,[path.join(directory,'run.mjs'),'forge',...args],{cwd:directory,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:20000});
+    const child=spawn(process.execPath,[path.join(directory,'runner','run.mjs'),'forge',...args],{cwd:directory,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:20000});
     let stdout='',stderr='';child.stdout.on('data',b=>stdout+=b);child.stderr.on('data',b=>stderr+=b);
     child.once('error',reject);child.once('exit',(code,signal)=>resolve({code,signal,stdout,stderr}));
    });

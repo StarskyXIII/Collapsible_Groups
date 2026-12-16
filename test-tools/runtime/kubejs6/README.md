@@ -1,6 +1,6 @@
 # KubeJS 6 client runtime checks
 
-These client scripts exercise Collapsible Groups against a real Minecraft 1.20.1 loader and KubeJS 6 runtime. Run the same sequence on Fabric and Forge.
+These client scripts exercise Collapsible Groups 2.0.0 against a real Minecraft 1.20.1 loader and KubeJS 6 runtime. Run the same sequence on Fabric and Forge. The [S7 fixtures](s7/README.md) cover native NBT and NBT-path behavior.
 
 Copy `01-groups-v1.js` to `kubejs/client_scripts/cg_runtime_groups.js`, start the client, enter a world, and open the inventory once so the viewer performs its normal lazy bootstrap. Confirm the `phase=01-native-compile result=PASS` line during script loading, then the publication `state=ARMED` line followed by `phase=01-publication result=PASS`. The script directly checks native KubeJS values, exact matching, rejected custom ingredients, legal-peer publication, and a synchronous successful-post then failed-post transaction. Every phase's 400-client-tick deadline starts only after an inventory container screen has opened, and a timeout reports once rather than silently skipping or repeatedly logging the same failure.
 

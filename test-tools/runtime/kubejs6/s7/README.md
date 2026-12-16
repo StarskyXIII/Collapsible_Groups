@@ -1,6 +1,6 @@
 # S7 native NBT runtime fixtures
 
-These client scripts target Minecraft 1.20.1 with EMI and KubeJS 6. The controlled instances `CG Audit S7 Fabric 20260909` and `CG Audit S7 Forge 20260909` completed the phase-01, phase-02, and phase-01 recovery sequence on 2026-09-09. See the [version notes](../../../../docs/minecraft-1.20.1.md) for the tested dependencies and artifact hashes.
+These client scripts target Minecraft 1.20.1 with EMI and KubeJS 6. The phase-01, phase-02, and phase-01 recovery sequence passed on Fabric and Forge on 2026-09-09. Repeat the sequence to validate the current build.
 
 In a disposable test instance, copy `01-nbt-v1.js` to `kubejs/client_scripts/cg_s7_nbt_runtime.js`, launch the client, enter a world, and open an inventory container screen. Keep the complete client log. The script first exercises `source.nbt(...)` and `source.nbtPath(...)` through the real Rhino callback, then waits for publication and checks the published groups against the same fixed stacks.
 
