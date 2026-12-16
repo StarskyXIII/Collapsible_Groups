@@ -1,21 +1,21 @@
 {
-  "prism": "C:/path/to/prismlauncher.exe",
-  "prismData": "C:/path/to/PrismLauncher",
-  "java": "C:/path/to/jdk-21/bin/javaw.exe",
-  "packTemplate": "C:/path/to/this-checkout/test-tools/clientdevbridge/pack-template.json",
+  "prism": "<path-to-prism-launcher>",
+  "prismData": "<path-to-prism-data>",
+  "java": "<path-to-java-21-executable>",
+  "packTemplate": "<path-to-pack-template.json>",
   "dependencyFiles": {
-    "clientdevbridge": "C:/path/to/clientdevbridge-1.21.1-neoforge-1.0.0-171.jar",
-    "jei": "C:/path/to/jei-1.21.1-neoforge-19.69.0.456.jar",
-    "emi": "C:/path/to/emi--emi-1.1.24+1.21.1+neoforge.jar",
-    "kubejs": "C:/path/to/kubejs-neoforge-2101.7.2-build.374.jar",
-    "rhino": "C:/path/to/rhino-2101.2.8-build.91.jar",
-    "architectury": "C:/path/to/architectury-13.0.11-neoforge.jar",
-    "toomanyrecipeviewers": "C:/path/to/toomanyrecipeviewers-0.9.0+mc.21.1.jar",
-    "mekanism": "C:/path/to/Mekanism-1.21.1-10.7.19.85.jar",
-    "fabric_bridge": "C:/path/to/clientdevbridge-1.21.1-fabric-1.0.0-171.jar",
-    "fabric_jei": "C:/path/to/jei-1.21.1-fabric-19.69.0.456.jar",
-    "fabric_emi": "C:/path/to/emi-fabric-1.1.24+1.21.1.jar",
-    "fabric-api": "C:/path/to/fabric-api-0.116.17+1.21.1.jar"
+    "clientdevbridge": "<path-to-clientdevbridge-1.21.1-neoforge-1.0.0-unified.1-DEV.jar>",
+    "jei": "<path-to-jei-1.21.1-neoforge-19.69.0.456.jar>",
+    "emi": "<path-to-emi--emi-1.1.24+1.21.1+neoforge.jar>",
+    "kubejs": "<path-to-kubejs-neoforge-2101.7.2-build.374.jar>",
+    "rhino": "<path-to-rhino-2101.2.8-build.91.jar>",
+    "architectury": "<path-to-architectury-13.0.11-neoforge.jar>",
+    "toomanyrecipeviewers": "<path-to-toomanyrecipeviewers-0.9.0+mc.21.1.jar>",
+    "mekanism": "<path-to-Mekanism-1.21.1-10.7.19.85.jar>",
+    "fabric_bridge": "<path-to-clientdevbridge-1.21.1-fabric-1.0.0-unified.1-DEV.jar>",
+    "fabric_jei": "<path-to-jei-1.21.1-fabric-19.69.0.456.jar>",
+    "fabric_emi": "<path-to-emi-fabric-1.1.24+1.21.1.jar>",
+    "fabric-api": "<path-to-fabric-api-0.116.17+1.21.1.jar>"
   },
   "instanceSuffix": "unique-run-name"
 }

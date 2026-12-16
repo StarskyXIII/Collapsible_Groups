@@ -1,9 +1,9 @@
 {
-  "prism": "<Prism executable>",
-  "prismData": "<Prism data directory>",
-  "java": "<Java 21 javaw.exe>",
+  "prism": "<path-to-prism-launcher>",
+  "prismData": "<path-to-prism-data>",
+  "java": "<path-to-java-21-executable>",
   "instanceSuffix": "<unique test suffix>",
   "forge": {
-    "jei": "<JEI 1.21.1 Forge jar>"
+    "jei": "<path-to-forge-jei-jar>"
   }
 }
