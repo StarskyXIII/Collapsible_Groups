@@ -42,10 +42,10 @@ async function reload(d,fixture,wanted,{failed=false}={}) {
  await stage(game,fixture);
  let closing=before;
  for(let i=0;i<3&&closing.screen!=='none';i++) {
-  await d.key(256);closing=await d.state();
+  await d.key('ESCAPE');closing=await d.state();
  }
  assert.equal(closing.screen,'none','Escape did not close the viewer');
- await d.input({action:'chord',keys:[292,84]});
+ await d.b.call('input.chord',{keys:['F3','T']});
  await d.state(s=>s.screen==='none',60000,false);
  await inventory(d);
  const after=await d.check('kube-'+fixture+'-publication',s=>

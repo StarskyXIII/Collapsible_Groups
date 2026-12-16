@@ -3,6 +3,8 @@
 /evidence/
 /staging/
 /*.lock
+/companion-neoforge/libs/
+# Preserved local caches from the former NeoForge project.
 /companion/libs/
 /companion-fabric/libs/
 /observe-*.json

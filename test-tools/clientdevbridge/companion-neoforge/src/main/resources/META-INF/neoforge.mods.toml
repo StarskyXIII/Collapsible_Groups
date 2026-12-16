@@ -15,10 +15,10 @@ side="CLIENT"
 [[dependencies.cgbridgeprobe]]
 modId="clientdevbridge"
 type="required"
-versionRange="[1.0.0]"
+versionRange="[1.0.0-unified.1]"
 side="CLIENT"
 [[dependencies.cgbridgeprobe]]
 modId="collapsible_groups"
 type="required"
-versionRange="[2.0.0-beta5]"
+versionRange="[@CG_VERSION@]"
 side="CLIENT"

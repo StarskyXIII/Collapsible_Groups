@@ -5,12 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "plugin": "com.starskyxiii.cgbridgeprobe.ProbePlugin",
   "client": [
-    "KeyboardAccess",
-    "MouseAccess",
-    "DispatcherMixin",
-    "FrameMixin",
-    "TickMixin",
-    "HeldKeyMixin",
+    "ObservationRenderMixin",
     "SourceCellMixin",
     "JeiGridMixin",
     "JeiSearchMixin",

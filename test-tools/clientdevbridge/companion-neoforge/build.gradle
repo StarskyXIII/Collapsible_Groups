@@ -1,0 +1,28 @@
+plugins { id 'java'; id 'net.neoforged.moddev' version '2.0.141' }
+group = 'com.starskyxiii'
+version = '0.1.0'
+base.archivesName = 'cg-bridge-probe-26.1.2-neoforge'
+neoForge { version = '26.1.2.99'; mods { cgbridgeprobe { sourceSet sourceSets.main } } }
+repositories { mavenCentral() }
+def cgVersion = providers.fileContents(layout.projectDirectory.file('../../../gradle.properties')).asText.map { contents ->
+    def properties = new Properties()
+    properties.load(new StringReader(contents))
+    properties.getProperty('version')
+}
+def pins = new groovy.json.JsonSlurper().parse(file('../dependencies.json'))
+dependencies { compileOnly files([pins.mods.clientdevbridge.file, pins.mods.jei.file].collect { "libs/$it" })
+    compileOnly files(cgVersion.map { "libs/collapsible_groups-neoforge-26.1.2-${it}.jar" }) }
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 25 }
+
+sourceSets.main {
+    java.srcDir '../companion-common/src/main/java'
+    resources.srcDir '../companion-common/src/main/resources'
+}
+
+processResources {
+    inputs.property 'cgVersion', cgVersion
+    filesMatching('META-INF/neoforge.mods.toml') {
+        filter { line -> line.replace('@CG_VERSION@', cgVersion.get()) }
+    }
+}

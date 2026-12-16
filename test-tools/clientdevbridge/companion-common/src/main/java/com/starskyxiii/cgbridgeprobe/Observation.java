@@ -1,5 +1,9 @@
 package com.starskyxiii.cgbridgeprobe;
 import com.google.gson.*;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.cyclops.clientdevbridge.mcadapter.ClientState;
+import org.cyclops.clientdevbridge.mcadapter.McAdapter;
+import org.lwjgl.glfw.GLFW;
 import com.starskyxiii.collapsible_groups.group.*;
 import com.starskyxiii.collapsible_groups.persistence.GroupExpandState;
 import com.starskyxiii.collapsible_groups.viewer.*;
@@ -13,7 +17,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import java.util.*;
 public final class Observation {
- public static long frame,tick;
+ private static long frame, tick;
  public static boolean inEmiSearch;
  public static JsonObject managerButton;
  public static JsonArray sourceCells=new JsonArray(),overlayCells=new JsonArray();
@@ -34,11 +38,16 @@ public final class Observation {
   return "other:"+e.getClass().getName();
  }
  public static void sourceCell(Object e,int x,int y) { JsonObject o=rect(x,y,17,17);o.addProperty("id",ingredient(e));sourceCells.add(o); }
- public static void begin() { frame++;sourceCells=new JsonArray();overlayCells=new JsonArray();managerButton=null;searchField=null;inEmiSearch=false; }
+ public static void begin() {
+  tick=McAdapter.tickClock().getTick();
+  // Bridge counts completed renders. The observations below describe the next render.
+  frame=ClientState.status(tick).get("frame").getAsLong()+1;
+  sourceCells=new JsonArray();overlayCells=new JsonArray();managerButton=null;searchField=null;inEmiSearch=false;
+ }
  public static void end() {
   var mc=Minecraft.getInstance();var s=mc.screen;
   JsonObject o=new JsonObject();o.addProperty("frame",frame);o.addProperty("tick",tick);o.addProperty("screen",s==null?"none":s.getClass().getSimpleName());o.addProperty("screenId",id(s));
-  o.addProperty("inWorld",mc.level!=null);o.addProperty("inputCalls",NativeInput.calls);
+  o.addProperty("inWorld",mc.level!=null);
   o.addProperty("language",mc.options.languageCode);if(s!=null)o.addProperty("screenTitle",s.getTitle().getString());
   o.addProperty("guiWidth",mc.getWindow().getGuiScaledWidth());o.addProperty("guiHeight",mc.getWindow().getGuiScaledHeight());
   try {
@@ -59,7 +68,10 @@ public final class Observation {
  public static JsonObject snapshot() {
   JsonObject o=completed.deepCopy();var mc=Minecraft.getInstance();
   o.addProperty("fresh",drawnScreen==mc.screen&&at>0&&System.nanoTime()-at<2_000_000_000L&&mc.getOverlay()==null&&!o.has("observerError"));
-  o.addProperty("modifiersReleased",!NativeInput.active&&NativeInput.modifiers==0&&NativeInput.heldKeys.isEmpty());
+  o.addProperty("modifiersReleased", java.util.stream.IntStream.of(
+    GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT, GLFW.GLFW_KEY_LEFT_CONTROL,
+    GLFW.GLFW_KEY_RIGHT_CONTROL, GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_RIGHT_ALT)
+    .noneMatch(key -> InputConstants.isKeyDown(mc.getWindow(), key)));
   return o;
  }
  private static void manager(JsonObject o,Object s) {

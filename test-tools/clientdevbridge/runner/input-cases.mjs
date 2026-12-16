@@ -17,13 +17,23 @@ export async function inputSmoke(d) {
  await d.click(s.sourceCells.find(c=>c.id==='item:minecraft:potion'));
  s=await d.state(s=>s.selectors.length===0&&s.previewItems.length===0);
  await d.text(s.search,'planks');
- const expected=['item:minecraft:oak_planks','item:minecraft:spruce_planks','item:minecraft:birch_planks'];
- s=await d.state(s=>expected.every(id=>s.sourceCells.some(c=>c.id===id)));
- const cells=expected.map(id=>center(s.sourceCells.find(c=>c.id===id)));
- await d.input({action:'drag',...cells[0],points:cells.slice(1).map(c=>[c.x,c.y])});
+ // A Bridge drag travels along one line. Pick three adjacent plank cells in a row.
+ const plankRow=s=>{
+  const planks=s.sourceCells.filter(c=>c.id.startsWith('item:minecraft:')&&c.id.endsWith('_planks'));
+  for(const left of planks) {
+   const row=[left,...[1,2].map(offset=>planks.find(c=>c.y===left.y&&c.x===left.x+left.w*offset))];
+   if(row.every(Boolean)&&new Set(row.map(c=>c.id)).size===3)return row;
+  }
+ };
+ s=await d.state(s=>Boolean(plankRow(s)));
+ const cells=plankRow(s);
+ const expected=cells.map(c=>c.id);
+ const from=center(cells[0]),to=center(cells[2]);
+ const drag={from:[from.x,from.y],to:[to.x,to.y],steps:2};
+ await d.b.call('input.mouseDrag',drag);
  s=await d.check('drag-adds-only-visited-items',s=>JSON.stringify(memberIds(s))===JSON.stringify([...expected].sort()));
  await d.capture('native-modifiers-drag');
- await d.input({action:'drag',...cells[0],points:cells.slice(1).map(c=>[c.x,c.y])});
+ await d.b.call('input.mouseDrag',drag);
  s=await d.check('drag-removes-only-visited-items',s=>s.previewItems.length===0&&s.selectors.length===0);
  await d.click(s.sourceCells.find(c=>c.id===expected[0]));s=await d.state(s=>s.previewItems.length===1);
  await d.click(s.controls.save);

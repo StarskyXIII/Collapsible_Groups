@@ -17,7 +17,7 @@ export async function quit(session) {
   }
   walk(snapshot.root);assert.equal(buttons.length,1,'Native Quit button not found');
   const r=buttons[0].bounds;
-  try {await bridge.call('cgtest.input',{action:'click',x:r.x+r.w/2,y:r.y+r.h/2});}
+  try {await bridge.call('input.mouseClick',{x:r.x+r.w/2,y:r.y+r.h/2,requireScreen:true});}
   catch(error) {if(!String(error).includes('disconnected'))throw error;}
   for(let i=0;i<100&&await occupied(manifest.port);i++)await sleep(100);
   assert.equal(await occupied(manifest.port),false,'Client did not quit');

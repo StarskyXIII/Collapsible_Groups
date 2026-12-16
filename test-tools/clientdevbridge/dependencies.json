@@ -6,10 +6,9 @@
     "clientdevbridge": {
       "loader": "neoforge",
       "modId": "clientdevbridge",
-      "file": "clientdevbridge-26.1.2-neoforge-1.0.0-172.jar",
-      "version": "1.0.0",
-      "sha256": "7d29fe0651037945f4223363d12a90d5a38a5892e3a7e05b9081b36306e4ee9e",
-      "url": "https://cyclopsmc.github.io/ClientDevBridge-Releases/org/cyclops/clientdevbridge/clientdevbridge-26.1.2-neoforge/1.0.0-172/clientdevbridge-26.1.2-neoforge-1.0.0-172.jar"
+      "file": "clientdevbridge-26.1.2-neoforge-1.0.0-unified.1-DEV.jar",
+      "version": "1.0.0-unified.1",
+      "sha256": "ccdf904b1d77e1ae46191013da76264ccd79b45becb8197c2b32b95044e11035"
     },
     "jei": {
       "loader": "neoforge",
@@ -24,10 +23,9 @@
     "fabric_bridge": {
       "loader": "fabric",
       "modId": "clientdevbridge",
-      "file": "clientdevbridge-26.1.2-fabric-1.0.0-172.jar",
-      "version": "1.0.0",
-      "sha256": "5627bcb26b9c917b3bd87db2009829b630a54b0ef3f864bd47585c87c0376e2f",
-      "url": "https://cyclopsmc.github.io/ClientDevBridge-Releases/org/cyclops/clientdevbridge/clientdevbridge-26.1.2-fabric/1.0.0-172/clientdevbridge-26.1.2-fabric-1.0.0-172.jar"
+      "file": "clientdevbridge-26.1.2-fabric-1.0.0-unified.1-DEV.jar",
+      "version": "1.0.0-unified.1",
+      "sha256": "1dea05012dc2ff0a26efb491b965c0252a8c7d7ff5273c2c70e075cc923c22ce"
     },
     "fabric_jei": {
       "loader": "fabric",
@@ -87,9 +85,9 @@
     }
   },
   "bridgeSource": {
-    "repository": "https://github.com/CyclopsMC/ClientDevBridge",
-    "branch": "master-26-lts",
-    "commit": "8cca17e24630a1dabc1851a1aec3f6738124b54b",
-    "artifactVersion": "1.0.0-172"
+    "repository": "https://github.com/StarskyXIII/ClientDevBridge",
+    "branch": "custom/26.1.2",
+    "commit": "8a1311b5cd2829bf6531d0556289948d643d80c7",
+    "artifactVersion": "1.0.0-unified.1"
   }
 }

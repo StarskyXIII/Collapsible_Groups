@@ -6,16 +6,30 @@ group='com.starskyxiii'
 version='0.1.0'
 base.archivesName='cg-bridge-probe-26.1.2-fabric'
 repositories { mavenCentral(); maven { url='https://maven.fabricmc.net/' } }
+def cgVersion = providers.fileContents(layout.projectDirectory.file('../../../gradle.properties')).asText.map { contents ->
+    def properties = new Properties()
+    properties.load(new StringReader(contents))
+    properties.getProperty('version')
+}
+def pins = new groovy.json.JsonSlurper().parse(file('../dependencies.json'))
 dependencies {
  minecraft 'com.mojang:minecraft:26.1.2'
  implementation 'net.fabricmc:fabric-loader:0.19.5'
  compileOnly 'net.fabricmc.fabric-api:fabric-api:0.155.3+26.1.2'
- compileOnly fileTree('libs') {include '*.jar'; exclude 'fabric-api-*.jar'}
+ compileOnly files([pins.extras.fabric_bridge.file, pins.extras.fabric_jei.file].collect { "libs/$it" })
+    compileOnly files(cgVersion.map { "libs/collapsible_groups-fabric-26.1.2-${it}.jar" })
 }
-sourceSets.main.java {
- srcDir '../companion/src/main/java'
- exclude '**/NeoPlatform.java', '**/ProbeMod.java'
-}
-processResources { from('../companion/src/main/resources') { include 'cgbridgeprobe.mixins.json' } }
 java.toolchain.languageVersion=JavaLanguageVersion.of(25)
 tasks.withType(JavaCompile).configureEach {options.encoding='UTF-8';options.release=25}
+
+sourceSets.main {
+    java.srcDir '../companion-common/src/main/java'
+    resources.srcDir '../companion-common/src/main/resources'
+}
+
+processResources {
+    inputs.property 'cgVersion', cgVersion
+    filesMatching('fabric.mod.json') {
+        filter { line -> line.replace('@CG_VERSION@', cgVersion.get()) }
+    }
+}
