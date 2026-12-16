@@ -7,7 +7,7 @@ changelogs/<minecraft_version>/<version>.md
 ```
 
 Both values come from `gradle.properties`. For example, Minecraft `1.20.1` and
-mod version `2.0.0-beta1` use `changelogs/1.20.1/2.0.0-beta1.md`.
+mod version `2.0.0` use `changelogs/1.20.1/2.0.0.md`.
 Both loader uploads receive the same file, including any loader-specific
 notes written inside it. Missing or empty notes stop the workflow.
 
