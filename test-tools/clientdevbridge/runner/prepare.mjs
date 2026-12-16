@@ -15,7 +15,7 @@ for(const id of requested) {
   const pack=platform==='fabric'?{formatVersion:1,components:[{uid:'net.minecraft',version:deps.minecraft,important:true},{uid:'net.fabricmc.fabric-loader',version:deps.fabricLoader}]}:await readJson(local.packTemplate);
   assert.equal(pack.components.find(c=>c.uid==='net.minecraft')?.version,deps.minecraft);
   if(platform==='neoforge')assert.equal(pack.components.find(c=>c.uid==='net.neoforged')?.version,deps.neoforge);
-  const lib=path.join(root,platform==='fabric'?'companion-fabric':'companion','libs');
+  const lib=path.join(root,platform==='fabric'?'companion-fabric':'companion-neoforge','libs');
   const product=productFor(platform);
   const probe={file:'cg-bridge-probe-1.21.1-'+platform+'-0.1.0.jar',version:'0.1.0'};
   const instance='CG Bridge Beta '+id+' '+(local.instanceSuffix??'20260930'),port=def.port,session=randomUUID();
@@ -32,7 +32,7 @@ for(const id of requested) {
   for(const key of def.mods){const dep=deps.mods[key]??deps.extras[key];assert(dep,'Missing locked dependency '+key);mods[dep.modId??key]=dep;}
   const manifest={profile:id,instance,port,session,loader:platform,viewer:def.viewer,scenario:def.scenario??'core',language:def.language??'en_us',loaderVersion:platform==='fabric'?deps.fabricLoader:deps.neoforge,gameDir:path.join(target,'minecraft'),mods:{}};
   for(const [modId,mod] of Object.entries(mods)) {
-    const source=modId==='cgbridgeprobe'?path.join(root,platform==='fabric'?'companion-fabric':'companion','build','libs',mod.file):modId==='collapsible_groups'?path.resolve(root,'../../'+platform+'/build/libs',mod.file):path.join(lib,mod.file);
+    const source=modId==='cgbridgeprobe'?path.join(root,platform==='fabric'?'companion-fabric':'companion-neoforge','build','libs',mod.file):modId==='collapsible_groups'?path.resolve(root,'../../'+platform+'/build/libs',mod.file):path.join(lib,mod.file);
     const bytes=await fs.readFile(source),sha256=hash(bytes);
     if(mod.sha256)assert.equal(sha256,mod.sha256,modId+' locked dependency');
     await fs.writeFile(path.join(gameDir,'mods',mod.file),bytes);

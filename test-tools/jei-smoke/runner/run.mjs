@@ -1,6 +1,6 @@
 import {occupied} from './ports.mjs';
 import fs from 'node:fs/promises';import path from 'node:path';import {spawn} from 'node:child_process';import {createHash} from 'node:crypto';import assert from 'node:assert/strict';import {fileURLToPath} from 'node:url';
-const root=path.dirname(fileURLToPath(import.meta.url)),local=JSON.parse(await fs.readFile(path.join(root,'local.json'),'utf8')),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),local=JSON.parse(await fs.readFile(path.join(root,'local.json'),'utf8')),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const loader=process.argv[2];assert(['forge'].includes(loader));const m=JSON.parse(await fs.readFile(path.join(root,'profiles',loader+'.json'),'utf8'));assert.equal(JSON.parse(await fs.readFile(path.join(m.gameDir,'.cg-smoke-owned.json'),'utf8')).session,m.session);
 const hash=b=>createHash('sha256').update(b).digest('hex');for(const mod of Object.values(m.mods))assert.equal(hash(await fs.readFile(path.join(m.gameDir,'mods',mod.file))),mod.sha256);
 assert.deepEqual((await fs.readdir(path.join(m.gameDir,'mods'))).sort(),Object.values(m.mods).map(x=>x.file).sort());

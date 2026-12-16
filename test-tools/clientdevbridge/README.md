@@ -43,10 +43,10 @@ Run all remaining commands from this directory and stop if a command fails. Copy
 ```powershell
 ../../gradlew.bat -p ../.. :common:check :neoforge:build :fabric:build
 node runner/stage.mjs neo-jei neo-emi
-../../gradlew.bat -p companion build
+../../gradlew.bat -p companion-neoforge build
 ```
 
-Supply the pinned Bridge, JEI and EMI files through dependencyFiles, or place them in companion/libs. stage checks their hashes and copies the current product JAR for probe compilation. This checkout has no fetch.mjs; supply the files before staging.
+Supply the pinned Bridge, JEI and EMI files through dependencyFiles, or place them in companion-neoforge/libs. stage checks their hashes and copies the current product JAR for probe compilation. This checkout has no fetch.mjs; supply the files before staging.
 
 The retained Fabric profiles use companion-fabric and its separate build command. They are outside the two-profile core run below.
 

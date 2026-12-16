@@ -3,6 +3,10 @@ group = 'com.starskyxiii'
 version = '0.1.0'
 base.archivesName = 'cg-bridge-probe-1.21.1-neoforge'
 neoForge { version = '21.1.249'; mods { cgbridgeprobe { sourceSet sourceSets.main } } }
+sourceSets.main {
+ java.srcDir '../companion-common/src/main/java'
+ resources.srcDir '../companion-common/src/main/resources'
+}
 repositories { mavenCentral() }
 dependencies { compileOnly fileTree('libs') { include '*.jar' } }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -14,7 +18,7 @@ file('../../../gradle.properties').withInputStream { cgProperties.load(it) }
 def cgVersion = cgProperties.getProperty('version')
 tasks.named('processResources') {
  inputs.property('cgVersion', cgVersion)
- filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml']) {
+ filesMatching('META-INF/neoforge.mods.toml') {
   filter { line -> line.replace('@CG_VERSION@', cgVersion) }
  }
 }

@@ -3,6 +3,6 @@
 /evidence/
 /staging/
 /*.lock
-/companion/libs/
+/companion-neoforge/libs/
 /companion-fabric/libs/
 /observe-*.json
