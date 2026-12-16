@@ -1,23 +1,43 @@
-# Collapsible Groups
+<h1 align="center">
+  <a href="https://github.com/StarskyXIII/Collapsible_Groups"><img src=".github/assets/logo.png" alt="Collapsible Groups" width="200"></a>
+  <p>Collapsible Groups</p>
+</h1>
 
-## Overview
+<p align="center">Organize Minecraft’s recipe viewers with collapsible ingredient groups.</p>
 
-Organize items, fluids, and other ingredients into collapsible groups in Minecraft 26.1.2. Use built-in groups or create your own with the in-game editor, JSON files, resource packs, or KubeJS.
+<p align="center">
+  <a href="https://www.curseforge.com/minecraft/mc-mods/collapsible-groups"><img src="https://img.shields.io/curseforge/dt/1495382?style=for-the-badge&amp;logo=curseforge&amp;label=CurseForge%20Downloads" alt="CurseForge Downloads"></a>
+  <a href="https://github.com/StarskyXIII/Collapsible_Groups/blob/26.1.2/LICENSE"><img src="https://img.shields.io/github/license/StarskyXIII/Collapsible_Groups?style=for-the-badge&amp;label=License" alt="MIT License"></a>
+</p>
 
-## Compatibility
+## **📑 Information**
 
-JEI 29.47.0.110 or newer is the supported ingredient viewer on Minecraft 26.1.2. This branch requires Java 25 and one of these loader setups.
+Collapsible Groups organizes items, fluids, and other ingredients into groups you can expand or collapse in JEI.
 
-| Loader | Minimum requirements |
-| --- | --- |
-| Fabric | Fabric Loader 0.19.5 and Fabric API 0.155.3+26.1.2 |
-| NeoForge | NeoForge 26.1.2.99 |
+- Enable built-in groups in the group manager.
+- Create and edit custom groups in-game.
+- Share group definitions through JSON files and resource packs.
 
-## Getting started
+### Compatibility (26.1.2)
 
-Install Collapsible Groups and JEI for your loader, then open your inventory and select **Groups** in JEI. Use the manager to create, search, edit, and enable groups. Click a group header in the ingredient list to expand or collapse it.
+Requires Java `25`.
 
-## Build and test
+| Loader | Minimum requirements | Supported viewers | Optional KubeJS integration |
+| --- | --- | --- | --- |
+| Fabric | Fabric Loader `0.19.5+` and Fabric API `0.155.3+26.1.2+` | JEI `29.47.0.110+` | — |
+| NeoForge | NeoForge `26.1.2.99+` | JEI `29.47.0.110+` | Supported |
+
+## **🔧 Manual Installation**
+
+1. Download the [Collapsible Groups JAR][curseforge-files] for Minecraft 26.1.2 and your mod loader.
+2. Install the dependencies listed for your loader above. Place the mod JAR and any required dependency JARs in your instance’s `mods` folder.
+3. Launch Minecraft, open your inventory, and select **Groups** in your recipe viewer.
+
+## **⏰ Changelog**
+
+See the [changelog for Minecraft 26.1.2][changelog].
+
+## **🛠️ Development**
 
 Use JDK 25 to run the Gradle wrapper.
 
@@ -25,10 +45,13 @@ Use JDK 25 to run the Gradle wrapper.
 ./gradlew.bat :buildSrc:test :common:check :neoforge:check :fabric:build :neoforge:build
 ```
 
-See [test tools](test-tools/README.md) for the optional ClientDevBridge harness and offline Node tests.
+See the [test tools guide][test-tools] for local testing.
 
-## Reference
+## **🎓 License**
 
-- [Release notes](changelogs/26.1.2)
-- [Issue tracker](https://github.com/StarskyXIII/Collapsible_Groups/issues)
-- [MIT license](LICENSE)
+Collapsible Groups is released under the [MIT License][license].
+
+[curseforge-files]: https://www.curseforge.com/minecraft/mc-mods/collapsible-groups/files
+[changelog]: changelogs/26.1.2
+[test-tools]: test-tools/README.md
+[license]: LICENSE
