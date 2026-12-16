@@ -1,6 +1,10 @@
 {
-  "java": "C:/Path/To/jdk-25/bin/javaw.exe",
-  "packTemplate": "D:/Path/To/Collapsible Groups-26.1.2/test-tools/clientdevbridge/pack-template.json",
-  "prism": "C:/Path/To/PrismLauncher/prismlauncher.exe",
-  "prismData": "C:/Users/You/AppData/Roaming/PrismLauncher"
+  "java": "<jdk-25-javaw-executable>",
+  "packTemplate": "<repository>/test-tools/clientdevbridge/pack-template.json",
+  "prism": "<prism-agent-launch-executable>",
+  "prismData": "<prism-data-directory>",
+  "dependencyFiles": {
+    "clientdevbridge": "<unified-bridge-neoforge-jar>",
+    "fabric_bridge": "<unified-bridge-fabric-jar>"
+  }
 }

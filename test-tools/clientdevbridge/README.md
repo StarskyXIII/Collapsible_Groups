@@ -12,11 +12,11 @@ The setup uses these versions. Third-party mod downloads and hashes are pinned i
 
 | Component | Version |
 | --- | --- |
-| Minecraft / Collapsible Groups | 26.1.2 / 2.0.0-beta5 |
+| Minecraft / Collapsible Groups | 26.1.2 / 2.0.0 |
 | JEI | 29.47.0.110 |
 | NeoForge | 26.1.2.99 |
 | Fabric Loader / Fabric API | 0.19.5 / 0.155.3+26.1.2 |
-| ClientDevBridge | 1.0.0, build 172 |
+| ClientDevBridge | 1.0.0-unified.1 |
 
 ## 1. Configure your local paths
 
@@ -24,19 +24,21 @@ Open PowerShell at the repository root, then enter this directory:
 
 ```powershell
 Set-Location test-tools/clientdevbridge
-$env:JAVA_HOME = 'C:/Path/To/jdk-25'
 ```
 
 **Run all remaining commands from this directory.** Run the steps in order and stop if a command fails.
 
-Copy [local.example.json](local.example.json) to `local.json` on first setup. If `local.json` already exists, edit it instead of replacing it. Set these four paths:
+Copy [local.example.json](local.example.json) to `local.json` on first setup. If `local.json` already exists, edit it instead of replacing it. Set the following fields and point `JAVA_HOME` to JDK 25.
 
 | Field | What to enter |
 | --- | --- |
 | `java` | The full path to JDK 25's `bin/javaw.exe`. |
-| `prism` | The full path to `prismlauncher.exe`. |
+| `prism` | The full path to the Windows `prism-agent-launch.exe` helper. |
 | `prismData` | Your Prism data directory, which contains `instances`. |
-| `packTemplate` | The full path to this directory's [pack-template.json](pack-template.json). |
+| `packTemplate` | Optional override for [pack-template.json](pack-template.json). |
+| `dependencyFiles` | Map `clientdevbridge` and `fabric_bridge` to the pinned local NeoForge and Fabric Bridge JARs. |
+
+Obtain both `1.0.0-unified.1` development JARs. [dependencies.json](dependencies.json) lists their exact filenames, SHA-256 hashes, and the [pinned Bridge source](https://github.com/StarskyXIII/ClientDevBridge/tree/8a1311b5cd2829bf6531d0556289948d643d80c7) on `custom/26.1.2`.
 
 ## 2. Build the mod and test probes
 
@@ -44,13 +46,13 @@ Copy [local.example.json](local.example.json) to `local.json` on first setup. If
 ../../gradlew.bat -p ../.. :common:check :neoforge:build :fabric:build
 node runner/fetch.mjs neo-jei fabric-jei
 node runner/stage.mjs neo-jei fabric-jei
-../../gradlew.bat -p companion build
+../../gradlew.bat -p companion-neoforge build
 ../../gradlew.bat -p companion-fabric build
 ```
 
-`fetch` downloads the pinned dependencies and checks their SHA-256 hashes. `stage` verifies them again and copies the mod JARs into the probe build directories. The last two commands build the NeoForge and Fabric probes.
+`fetch` copies the custom Bridge JARs from `dependencyFiles` and downloads the other pinned dependencies. `stage` verifies the inputs again and copies the built product JARs into the companion build directories. Both scripts check the dependency hashes.
 
-To use existing dependency JARs, set `dependencyFiles` in `local.json` to a map of dependency IDs to file paths, then run `stage` instead of `fetch`. The files must match the hashes in `dependencies.json`.
+If all pinned JARs are already available locally, map their dependency IDs in `dependencyFiles` and run `stage` directly. Both companion builds read the Collapsible Groups dependency version from root `gradle.properties` when generating loader metadata.
 
 ## 3. Create the test instances
 
@@ -70,7 +72,7 @@ Use `prepare` once per profile. To update an existing instance, follow **Rebuild
 ## 4. Run the core tests
 
 ```powershell
-node --test runner/*.test.mjs
+node --test
 node runner/run.mjs neo-jei fabric-jei
 node runner/audit-evidence.mjs neo-jei fabric-jei
 ```
@@ -122,7 +124,7 @@ node runner/audit-evidence.mjs neo-jei fabric-jei
 
 Use the KubeJS profile names in these commands to update those instances instead. `deploy` updates the mod and probe JARs and records their new hashes; it does not update loader or third-party dependency versions.
 
-For a loader or dependency version change, finish any pending recovery, remove only the generated test instance in Prism, and repeat setup for that profile. If the mod version changes, also update the probe dependency metadata before rebuilding and preparing the replacement instance.
+For a loader or dependency version change, finish any pending recovery, remove only the generated test instance in Prism, and repeat setup for that profile. Rebuild both the mod and the probe after a Collapsible Groups version change.
 
 ## If something fails
 
@@ -142,19 +144,11 @@ This helper requires a previously verified client identity, all recorded client 
 
 **Startup failed before identity verification:** inspect the instance's process and port before restoring files manually. Keep the backups until recovery is complete.
 
-**Gradle reports `Unable to establish loopback connection`:** set this workaround in the same PowerShell session and retry the failed build command:
-
-```powershell
-$env:JAVA_TOOL_OPTIONS = '-Djdk.net.unixdomain.tmpdir=D:/cg-bridge-no-socket'
-```
-
-The path must not exist; do not create the directory.
-
 ## Files and scope
 
 Keep `local.json`, generated profiles, downloaded JARs, evidence, and internal test reports local. Their paths are ignored by Git. Test source, example configuration, dependency pins, and reviewed baseline images belong in the repository.
 
-These profiles cover local single-player JEI testing on Fabric and NeoForge. They do not cover EMI, multiplayer, other resolutions, or performance measurements. ClientDevBridge source and artifact versions are recorded in [dependencies.json](dependencies.json).
+These profiles cover local single-player JEI testing on Fabric and NeoForge. They do not cover EMI, multiplayer, other resolutions, or performance measurements. See [dated results](history/) for earlier runs.
 
 ### Focused JEI compatibility smoke check
 

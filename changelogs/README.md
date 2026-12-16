@@ -6,9 +6,9 @@ Keep one Markdown file per Minecraft and mod version:
 changelogs/<minecraft_version>/<version>.md
 ```
 
-Both values come from `gradle.properties`. For example, Minecraft `1.21.1` and
-mod version `2.0.0-beta1` use `changelogs/1.21.1/2.0.0-beta1.md`.
-All three loader uploads receive the same file, including any loader-specific
+Both values come from `gradle.properties`. For example, Minecraft `26.1.2` and
+mod version `2.0.0` use `changelogs/26.1.2/2.0.0.md`.
+The Fabric and NeoForge uploads receive the same file, including any loader-specific
 notes written inside it. Missing or empty notes stop the workflow.
 
 Write player-facing changes, compatibility requirements, migration instructions,
