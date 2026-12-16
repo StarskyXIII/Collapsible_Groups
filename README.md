@@ -3,10 +3,10 @@
   <p>Collapsible Groups</p>
 </h1>
 
-<p align="center">Organize Minecraft’s recipe viewers with collapsible ingredient groups.</p>
+<p align="center">A <a href="https://www.minecraft.net/">Minecraft</a> client mod that organizes items, fluids, and other ingredients into collapsible groups in <a href="https://www.curseforge.com/minecraft/mc-mods/jei">JEI</a> and <a href="https://www.curseforge.com/minecraft/mc-mods/emi">EMI</a>.</p>
 
 <p align="center">
-  <a href="https://www.curseforge.com/minecraft/mc-mods/collapsible-groups"><img src="https://img.shields.io/curseforge/dt/1495382?style=for-the-badge&amp;logo=curseforge&amp;label=CurseForge%20Downloads" alt="CurseForge Downloads"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/collapsible-groups"><img src="https://img.shields.io/curseforge/dt/1495382?style=for-the-badge&amp;logo=curseforge&amp;label=CurseForge&amp;color=%23F16436" alt="CurseForge Downloads"></a>
   <a href="https://github.com/StarskyXIII/Collapsible_Groups/blob/main/LICENSE"><img src="https://img.shields.io/github/license/StarskyXIII/Collapsible_Groups?style=for-the-badge&amp;label=License" alt="MIT License"></a>
 </p>
 
