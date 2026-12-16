@@ -8,6 +8,7 @@
 <p align="center">
   <a href="https://www.curseforge.com/minecraft/mc-mods/collapsible-groups"><img src="https://img.shields.io/curseforge/dt/1495382?style=for-the-badge&amp;logo=curseforge&amp;label=CurseForge&amp;color=%23F16436" alt="CurseForge Downloads"></a>
   <a href="https://github.com/StarskyXIII/Collapsible_Groups/blob/1.20.1/LICENSE"><img src="https://img.shields.io/github/license/StarskyXIII/Collapsible_Groups?style=for-the-badge&amp;label=License" alt="MIT License"></a>
+  <a href="https://github.com/StarskyXIII/Collapsible_Groups/wiki"><img src="https://img.shields.io/badge/Wiki-Documentation-blue?style=for-the-badge&amp;logo=gitbook&amp;logoColor=white" alt="Wiki"></a>
 </p>
 
 ## **📑 Information**
@@ -17,6 +18,8 @@ Collapsible Groups organizes items, fluids, and other ingredients into groups yo
 - Enable built-in groups in the group manager.
 - Create and edit custom groups in-game.
 - Share group definitions through JSON files and resource packs.
+
+For full guides (Player Guide, Config Reference, KubeJS, and Java API), see the [Wiki][wiki].
 
 ### Compatibility (1.20.1)
 
@@ -55,3 +58,4 @@ Collapsible Groups is released under the [MIT License][license].
 [changelog]: changelogs/1.20.1
 [test-tools]: test-tools/README.md
 [license]: LICENSE
+[wiki]: https://github.com/StarskyXIII/Collapsible_Groups/wiki
