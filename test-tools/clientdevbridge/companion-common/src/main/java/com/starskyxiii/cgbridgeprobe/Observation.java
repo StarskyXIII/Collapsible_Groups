@@ -11,9 +11,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
+import org.cyclops.clientdevbridge.mcadapter.ClientState;
+import org.cyclops.clientdevbridge.mcadapter.McAdapter;
+import net.minecraft.client.gui.screens.Screen;
 import java.util.*;
 public final class Observation {
- public static long frame,tick;
+ private static long renderingFrame;
  public static boolean inEmiSearch;
  public static JsonObject managerButton;
  public static JsonArray sourceCells=new JsonArray(),overlayCells=new JsonArray();
@@ -34,11 +37,12 @@ public final class Observation {
   return "other:"+e.getClass().getName();
  }
  public static void sourceCell(Object e,int x,int y) { JsonObject o=rect(x,y,17,17);o.addProperty("id",ingredient(e));sourceCells.add(o); }
- public static void begin() { frame++;sourceCells=new JsonArray();overlayCells=new JsonArray();managerButton=null;searchField=null;inEmiSearch=false; }
+ // Bridge increments its completed-frame count at render return.
+ public static void begin() { renderingFrame=ClientState.status(McAdapter.tickClock().getTick()).get("frame").getAsLong()+1;sourceCells=new JsonArray();overlayCells=new JsonArray();managerButton=null;searchField=null;inEmiSearch=false; }
  public static void end() {
   var mc=Minecraft.getInstance();var s=mc.screen;
-  JsonObject o=new JsonObject();o.addProperty("frame",frame);o.addProperty("tick",tick);o.addProperty("screen",s==null?"none":s.getClass().getSimpleName());o.addProperty("screenId",id(s));
-  o.addProperty("inWorld",mc.level!=null);o.addProperty("inputCalls",NativeInput.calls);
+  JsonObject o=new JsonObject();o.addProperty("frame",renderingFrame);o.addProperty("tick",McAdapter.tickClock().getTick());o.addProperty("screen",s==null?"none":s.getClass().getSimpleName());o.addProperty("screenId",id(s));
+  o.addProperty("inWorld",mc.level!=null);
   o.addProperty("language",mc.options.languageCode);if(s!=null)o.addProperty("screenTitle",s.getTitle().getString());
   o.addProperty("guiWidth",mc.getWindow().getGuiScaledWidth());o.addProperty("guiHeight",mc.getWindow().getGuiScaledHeight());
   try {
@@ -60,7 +64,7 @@ public final class Observation {
  public static JsonObject snapshot() {
   JsonObject o=completed.deepCopy();var mc=Minecraft.getInstance();
   o.addProperty("fresh",drawnScreen==mc.screen&&at>0&&System.nanoTime()-at<2_000_000_000L&&mc.getOverlay()==null&&!o.has("observerError"));
-  o.addProperty("modifiersReleased",!NativeInput.active&&NativeInput.modifiers==0&&NativeInput.heldKeys.isEmpty());
+  o.addProperty("modifiersReleased",!Screen.hasShiftDown()&&!Screen.hasControlDown()&&!Screen.hasAltDown());
   return o;
  }
  private static void manager(JsonObject o,Object s) {

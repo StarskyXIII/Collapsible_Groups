@@ -1,12 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import net from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {Bridge} from './bridge.mjs';
 import {definitions} from './profiles.mjs';
+import {occupied} from './ports.mjs';
+export {occupied};
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -17,28 +18,34 @@ export async function owned(manifest) {
   assert.equal(marker.session,manifest.session,'Unowned test instance');
   assert.equal(marker.profile,manifest.profile,'Unowned test profile');
 }
+const bridgeVersion = '1.0.0-unified.1';
+const capabilities = ['input.native','input.modifiers','input.chord','capture.afterFrame','guard.window','identity','extensions'];
+export function verifyHello(hello,manifest) {
+  assert.equal(hello.protocol,1);
+  assert.equal(hello.clientDevBridgeVersion,bridgeVersion,'ClientDevBridge version');
+  assert.equal(hello.session,manifest.session,'Handshake session mismatch');
+  assert(Array.isArray(hello.capabilities),'Missing Bridge capabilities');
+  for (const capability of capabilities) {
+    assert(hello.capabilities.includes(capability),'Missing Bridge capability: '+capability);
+  }
+}
 export function verifyRuntime(identity,manifest) {
-  assert.equal(identity.protocol,1);
-  assert.equal(identity.probeVersion,manifest.mods.cgbridgeprobe.version);
+  assert.equal(identity.mods.cgbridgeprobe?.version,manifest.mods.cgbridgeprobe.version);
   assert(Number.isSafeInteger(identity.pid)&&identity.pid>0,'Invalid client PID');
   const loader=manifest.loader??'neoforge';
   assert.equal(identity.loader,loader);assert.equal(identity.mcVersion,'1.21.1');
   assert.equal(identity.mods.minecraft.version,'1.21.1');
   assert.equal(identity.mods[loader==='fabric'?'fabricloader':'neoforge'].version,manifest.loaderVersion);
 }
-export async function occupied(port) {
-  return new Promise(resolve => {
-    const socket=net.connect({host:'127.0.0.1',port});socket.setTimeout(500);
-    socket.once('connect',()=>{socket.destroy();resolve(true);});
-    socket.once('error',()=>resolve(false));
-    socket.once('timeout',()=>{socket.destroy();resolve(false);});
-  });
-}
 export async function connect(id) {
   const manifest=await readJson(profilePath(id)), bridge=await Bridge.connect(manifest.port);
   try {
     await owned(manifest);
-    const identity=await bridge.call('cgtest.identity');
+    const hello=await bridge.hello;
+    verifyHello(hello,manifest);
+    const identity=await bridge.call('bridge.identity',{hashes:true});
+    assert.equal(identity.pid,hello.pid,'Handshake PID mismatch');
+    assert.equal(identity.gameDir,hello.gameDir,'Handshake gameDir mismatch');
     assert.equal(identity.session,manifest.session,'Session mismatch');
     verifyRuntime(identity,manifest);
     assert.equal((await fs.realpath(identity.gameDir)).toLowerCase(),(await fs.realpath(manifest.gameDir)).toLowerCase(),'gameDir mismatch');
@@ -48,7 +55,7 @@ export async function connect(id) {
       const actual=identity.mods[modId];assert(actual,'Missing '+modId);assert.equal(actual.version,mod.version,modId);
       const expected=await fs.realpath(path.join(manifest.gameDir,'mods',mod.file));
       assert.equal((await fs.realpath(actual.path)).toLowerCase(),expected.toLowerCase(),modId+' source');
-      assert.equal(hash(await fs.readFile(expected)),mod.sha256,modId+' SHA');
+      assert.equal(actual.sha256,mod.sha256,modId+' runtime SHA');
     }
     assert.equal(Boolean(identity.mods.emi),Boolean(manifest.mods.emi));assert.equal(Boolean(identity.mods.jei),Boolean(manifest.mods.jei));
     return {bridge,manifest,identity};

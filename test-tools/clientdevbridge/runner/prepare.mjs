@@ -39,7 +39,7 @@ for(const id of requested) {
     manifest.mods[modId]={...mod,sha256,source};
     for(const [provided,version] of Object.entries(mod.provides??{}))manifest.mods[provided]={file:mod.file,version,sha256,source};
   }
-  const args=['-Dfile.encoding=UTF-8','-Djdk.net.unixdomain.tmpdir=D:/cg-bridge-no-socket','-Dclientdevbridge.enabled=true','-Dclientdevbridge.port='+port,'-Dcgbridgeprobe.enabled=true','-Dcgbridgeprobe.session='+session].join(' ');
+  const args=['-Dfile.encoding=UTF-8','-Dclientdevbridge.enabled=true','-Dclientdevbridge.port='+port,'-Dcgbridgeprobe.enabled=true','-Dclientdevbridge.session='+session].join(' ');
   const cfg=['[General]','ConfigVersion=1.3','InstanceType=OneSix','name='+instance,'iconKey=default','OverrideJavaLocation=true','JavaPath='+local.java,'AutomaticJava=false','OverrideJavaArgs=true','JvmArgs="'+args+'"','OverrideMemory=true','MinMemAlloc=1024','MaxMemAlloc=4096','OverrideWindow=true','MinecraftWinWidth=1280','MinecraftWinHeight=800','LaunchMaximized=false','OverrideCommands=true','PreLaunchCommand=','PostExitCommand=','WrapperCommand=','ShowConsole=false','ShowConsoleOnError=true','UseAccountForInstance=false'].join('\n')+'\n';
   await fs.writeFile(path.join(staging,'instance.cfg'),cfg);await fs.writeFile(path.join(staging,'mmc-pack.json'),JSON.stringify(pack,null,2));
   await fs.writeFile(path.join(staging,'.cgbridge-owned.json'),JSON.stringify({profile:id,session}));

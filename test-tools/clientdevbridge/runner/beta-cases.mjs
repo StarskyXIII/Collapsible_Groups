@@ -19,7 +19,7 @@ export async function betaCore(d,id) {
  const second=s.groups.find(g=>g.name==='Bridge Batch').id;d.report.beta={second,category};
  await d.text(s.search,'Bridge ');s=await d.state(s=>s.cards.length===2&&s.cards.every(c=>[id,second].includes(c.id)));
  await d.click(s.controls.batch);s=await d.state(s=>s.batchMode);
- for(const card of s.cards)await d.input({action:'click',x:card.x+60,y:card.y+14});
+ for(const card of s.cards)await d.input('mouseClick',{x:card.x+60,y:card.y+14,requireScreen:true});
  await d.check('beta-batch-selects-two',s=>s.selectedCount===2);
  await action(d,'DISABLE');await d.check('beta-batch-disable',s=>s.cards.length===2&&s.cards.every(c=>!c.enabled));
  for(const group of [id,second])assert.equal(JSON.parse(await fs.readFile(path.join(configDir(d),'groups',group+'.json'),'utf8')).enabled,false);

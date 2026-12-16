@@ -59,7 +59,7 @@ export async function core(d) {
  s=await d.check('collapse-mixed-header',s=>s.overlayCells.some(c=>c.role==='header'&&c.groupId===id&&!c.expanded)&&!s.overlayCells.some(c=>['item:minecraft:stone','item:minecraft:dirt','fluid:minecraft:water'].includes(c.id)));
  if(d.viewer==='jei'&&!d.report.smoke) {
   const header=s.overlayCells.find(c=>c.role==='header'&&c.groupId===id);
-  await d.input({action:'drag',...center(header),points:[[2,s.guiHeight-2]]});
+  await d.input('mouseDrag',{from:Object.values(center(header)),to:[2,s.guiHeight-2],steps:1});
   s=await d.check('header-drag-out-cancels-toggle',s=>s.overlayCells.some(c=>c.role==='header'&&c.groupId===id&&!c.expanded));
  }
  await d.text(s.viewerSearch,'cg_no_such_item_93df2e');

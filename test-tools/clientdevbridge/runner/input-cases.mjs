@@ -17,15 +17,21 @@ export async function inputSmoke(d) {
  await d.click(s.sourceCells.find(c=>c.id==='item:minecraft:potion'));
  s=await d.state(s=>s.selectors.length===0&&s.previewItems.length===0);
  await d.text(s.search,'planks');
- const expected=['item:minecraft:oak_planks','item:minecraft:spruce_planks','item:minecraft:birch_planks'];
- s=await d.state(s=>expected.every(id=>s.sourceCells.some(c=>c.id===id)));
- const cells=expected.map(id=>center(s.sourceCells.find(c=>c.id===id)));
- await d.input({action:'drag',...cells[0],points:cells.slice(1).map(c=>[c.x,c.y])});
- s=await d.check('drag-adds-only-visited-items',s=>JSON.stringify(memberIds(s))===JSON.stringify([...expected].sort()));
+ // Unified Bridge interpolates a straight line. Pick three adjacent cells in the same row.
+ s=await d.state(s=>s.search?.value==='planks'&&s.sourceCells.length>=3);
+ const byPosition=new Map(s.sourceCells.map(cell=>[cell.x+','+cell.y,cell]));
+ const start=s.sourceCells.find(cell=>[1,2].every(offset=>byPosition.has((cell.x+offset*cell.w)+','+cell.y)));
+ assert(start,'No three consecutive plank search cells in one row');
+ const cells=[0,1,2].map(offset=>byPosition.get((start.x+offset*start.w)+','+start.y));
+ const expected=cells.map(cell=>cell.id).sort();
+ assert.equal(new Set(expected).size,3,'Expected three distinct ingredients');
+ const drag={from:Object.values(center(cells[0])),to:Object.values(center(cells[2])),steps:2};
+ await d.input('mouseDrag',drag);
+ s=await d.check('drag-adds-only-visited-items',s=>JSON.stringify(memberIds(s))===JSON.stringify(expected));
  await d.capture('native-modifiers-drag');
- await d.input({action:'drag',...cells[0],points:cells.slice(1).map(c=>[c.x,c.y])});
+ await d.input('mouseDrag',drag);
  s=await d.check('drag-removes-only-visited-items',s=>s.previewItems.length===0&&s.selectors.length===0);
- await d.click(s.sourceCells.find(c=>c.id===expected[0]));s=await d.state(s=>s.previewItems.length===1);
+ await d.click(s.sourceCells.find(c=>c.id===cells[0].id));s=await d.state(s=>s.previewItems.length===1);
  await d.click(s.controls.save);
  s=await d.state(s=>s.screen==='GroupManagerScreen'&&s.groups.some(g=>g.name==='Bridge Input'));
  const id=s.groups.find(g=>g.name==='Bridge Input').id;

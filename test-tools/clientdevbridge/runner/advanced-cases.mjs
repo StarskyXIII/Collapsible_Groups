@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {memberIds,center} from './driver.mjs';
+import {memberIds} from './driver.mjs';
 const mixed=['fluid:minecraft:water','item:minecraft:dirt','item:minecraft:stone'];
 const children=(s,id)=>s.overlayCells.filter(c=>c.role==='child'&&c.groupId===id).map(c=>c.id).sort();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify([...b].sort());
@@ -21,7 +21,9 @@ export async function advanced(d,id) {
  s=await d.check('rules-existing-tree',s=>s.mode==='RULES'&&s.ruleRows.length===4&&s.ruleRows[0].kind==='ANY');
  await d.click(s.ruleRows.find(r=>r.value==='minecraft:stone').edit);
  s=await d.state(s=>s.rulesModal==='FORM');
- await d.input({action:'text',...center(s.ruleForm.formPrimary),previousLength:0,text:'!'});
+ await d.click(s.ruleForm.formPrimary);
+ await d.key('END');
+ await d.input('type',{text:'!'});
  s=await d.state(s=>s.ruleForm.formPrimary.value==='minecraft:stone!');
  await d.click(s.ruleForm.confirm);
  s=await d.check('invalid-rule-retains-last-valid-preview',s=>s.rulesModal==='NONE'&&s.ruleValidationErrors.length>0&&same(memberIds(s),mixed));

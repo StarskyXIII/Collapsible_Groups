@@ -20,10 +20,10 @@
     },
     "fabric_bridge": {
       "loader": "fabric",
-      "sha256": "5ee68d5f31b1e087426b69e3d2a2823789d686b579a0d5a9a452ac0f2fd27882",
-      "version": "1.0.0",
+      "sha256": "b80d9ee38df6079fb874b0b427b8ccf7a72c04d3a36a71944934c60e72da4ac6",
+      "version": "1.0.0-unified.1",
       "modId": "clientdevbridge",
-      "file": "clientdevbridge-1.21.1-fabric-1.0.0-171.jar"
+      "file": "clientdevbridge-1.21.1-fabric-1.0.0-unified.1-DEV.jar"
     },
     "fabric_emi": {
       "loader": "fabric",
@@ -63,9 +63,9 @@
   },
   "mods": {
     "clientdevbridge": {
-      "file": "clientdevbridge-1.21.1-neoforge-1.0.0-171.jar",
-      "version": "1.0.0",
-      "sha256": "9907fd5f484c25c40040a40a255d1a428b3cd8d31cfe7dad7f0f6e0fa876ba7b"
+      "file": "clientdevbridge-1.21.1-neoforge-1.0.0-unified.1-DEV.jar",
+      "version": "1.0.0-unified.1",
+      "sha256": "592c6ac6c0aaba23b0d5b0d94397133e1a90c1ca7f6927487bc4e86b76f289a0"
     },
     "emi": {
       "file": "emi--emi-1.1.24+1.21.1+neoforge.jar",
@@ -78,5 +78,10 @@
       "sha256": "fa5c05991b793149db702898b2e44b39b9b32db182de6aa7ff5bae66d7e149c6",
       "url": "https://maven.blamejared.com/mezz/jei/jei-1.21.1-neoforge/19.69.0.456/jei-1.21.1-neoforge-19.69.0.456.jar"
     }
+  },
+  "bridgeSource": {
+    "repository": "https://github.com/StarskyXIII/ClientDevBridge",
+    "branch": "custom/1.21.1",
+    "revision": "fcb0f9198dfc1c40e35036f51c8ca62102aacbc7"
   }
 }
