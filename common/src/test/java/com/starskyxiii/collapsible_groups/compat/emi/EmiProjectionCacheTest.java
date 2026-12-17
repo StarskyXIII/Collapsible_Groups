@@ -42,6 +42,21 @@ class EmiProjectionCacheTest {
 		assertEquals(3, builds.get());
 	}
 
+	@Test void emptyAndLoneGroupQueriesRequestRepopulationOnlyOnRenderModeTransitions() {
+		var search = new EmiIndexSearch();
+		var cache = new EmiProjectionController.Cache();
+		var repopulationFrames = new ArrayList<Integer>();
+		var queries = List.of("", "", "@group", "@group", "", "");
+		for (int frame = 0; frame < queries.size(); frame++) {
+			String text = queries.get(frame);
+			assertEquals("", search.prepare(text, () -> true));
+			if (cache.renderedGroupsOnlyChanged(search.groupsOnly(text))) {
+				repopulationFrames.add(frame);
+			}
+		}
+		assertEquals(List.of(2, 4), repopulationFrames);
+	}
+
 	@Test void expansionInvalidationRebuildsEverySidebar() {
 		EmiProjectionController.Cache left = new EmiProjectionController.Cache();
 		EmiProjectionController.Cache right = new EmiProjectionController.Cache();

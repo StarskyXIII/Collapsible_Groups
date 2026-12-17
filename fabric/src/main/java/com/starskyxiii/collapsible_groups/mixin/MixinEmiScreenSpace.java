@@ -7,6 +7,7 @@ import com.starskyxiii.collapsible_groups.viewer.ViewerLifecycleCoordinator;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.runtime.EmiDrawContext;
+import dev.emi.emi.screen.StackBatcher;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,6 +28,7 @@ public abstract class MixinEmiScreenSpace {
 	@Shadow public abstract int getX(int x, int y);
 	@Shadow public abstract int getY(int x, int y);
 	@Shadow @Final public int th;
+	@Shadow @Final public StackBatcher batcher;
 	@Unique private List<GroupSlotPosition> cg$groupPositions = List.of();
 	@Unique private final EmiProjectionController.Cache cg$projectionCache = new EmiProjectionController.Cache();
 
@@ -34,6 +36,15 @@ public abstract class MixinEmiScreenSpace {
 	private void cg$projectIndex(CallbackInfoReturnable<List<? extends EmiIngredient>> cir) {
 		if (!ViewerLifecycleCoordinator.isEmiSelected() || getType() != SidebarType.INDEX) return;
 		cir.setReturnValue(EmiProjectionController.project(cg$projectionCache, cir.getReturnValue(), search));
+	}
+
+	@Inject(method = "render", at = @At(value = "INVOKE",
+		target = "Ldev/emi/emi/screen/StackBatcher;begin(III)V"), require = 1)
+	private void cg$invalidateGroupsOnlyBatch(CallbackInfo ci) {
+		boolean searchIndex = search && ViewerLifecycleCoordinator.isEmiSelected() && getType() == SidebarType.INDEX;
+		if (EmiProjectionController.renderedGroupsOnlyChanged(cg$projectionCache, searchIndex)) {
+			batcher.repopulate();
+		}
 	}
 
 	@Inject(method = "render", at = @At(value = "INVOKE",

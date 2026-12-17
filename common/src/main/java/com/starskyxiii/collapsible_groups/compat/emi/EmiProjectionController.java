@@ -25,6 +25,11 @@ public final class EmiProjectionController {
 		return key.bootstrapReady() && key.indexReady();
 	}
 
+	public static boolean renderedGroupsOnlyChanged(Cache cache, boolean searchIndex) {
+		return cache.renderedGroupsOnlyChanged(searchIndex
+			&& EmiIndexSearch.INSTANCE.groupsOnly(dev.emi.emi.api.EmiApi.getSearchText()));
+	}
+
 	public static synchronized void clearCache() {
 		revision++;
 	}
@@ -36,10 +41,18 @@ public final class EmiProjectionController {
 		private int fingerprint;
 		private boolean search;
 		private boolean groupsOnly;
+		private boolean renderedGroupsOnly;
 		private String searchText = "";
 		private EmiViewerAdapter.ProjectionCacheKey readinessKey;
 		private long cachedRevision = -1;
 		private List<? extends EmiIngredient> projected;
+
+		boolean renderedGroupsOnlyChanged(boolean groupsOnly) {
+			// EMI can reuse the same native list for an empty query and a lone @group.
+			boolean changed = renderedGroupsOnly != groupsOnly;
+			renderedGroupsOnly = groupsOnly;
+			return changed;
+		}
 
 		synchronized List<? extends EmiIngredient> project(List<? extends EmiIngredient> original,
 			boolean searchPanel, String text, boolean groupsOnly, EmiViewerAdapter.ProjectionCacheKey currentReadiness,
