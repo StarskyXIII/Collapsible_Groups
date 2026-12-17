@@ -1,5 +1,7 @@
 package com.starskyxiii.collapsible_groups.client.config;
 
+import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewEntry;
+import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewTooltip;
 import com.starskyxiii.collapsible_groups.client.widget.ColorPicker;
 import com.starskyxiii.collapsible_groups.client.widget.CommandPress;
 import com.starskyxiii.collapsible_groups.client.widget.EditorChrome;
@@ -9,11 +11,14 @@ import com.starskyxiii.collapsible_groups.client.widget.SwitchHoverState;
 import com.starskyxiii.collapsible_groups.config.SettingsController;
 import com.starskyxiii.collapsible_groups.config.SettingsDraft;
 import com.starskyxiii.collapsible_groups.config.SettingsSnapshot;
+import com.starskyxiii.collapsible_groups.config.TooltipPreviewMode;
 import com.starskyxiii.collapsible_groups.platform.Services;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.starskyxiii.collapsible_groups.client.widget.CompatEditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
@@ -21,11 +26,12 @@ public final class GroupConfigScreen extends com.starskyxiii.collapsible_groups.
     private static final List<List<String>> KEYS = List.of(
         List.of("defaultGroups.enabled", "defaultGroups.disabledCategories", "ui.showManagerButton", "ui.searchUngroupSmallGroups", "ui.searchUngroupThreshold"),
         List.of("ui.showGroupBackgrounds", "ui.collapsedGroupBackgroundColor", "ui.expandedGroupBackgroundColor",
-            "ui.groupNameColor", "ui.expandedGroupBorderColor", "ui.showCategorySidebar"),
+            "ui.groupNameColor", "ui.expandedGroupBorderColor", "ui.showCategorySidebar", SettingsSnapshot.TOOLTIP_PREVIEW_MODE_KEY),
         List.of("debug.enableTimingLogs", "debug.verifyStartupIndex", "debug.verifyEditorPreviewIndex"));
     private static final int TOP = 60;
     private static final int ROW = 38;
     private final Screen parent;
+    private final ItemStack previewIcon = new ItemStack(Items.CHEST);
     private final CommandPress<String> press = new CommandPress<>();
     private final SwitchHoverState<String> switchHover = new SwitchHoverState<>();
     private final SettingsController controller;
@@ -93,6 +99,7 @@ public final class GroupConfigScreen extends com.starskyxiii.collapsible_groups.
                 text("tab." + tabs[i]).getString(), UiSkinRenderer.buttonState(true, page == i, hot, press.isHeld("tab:" + i)));
         }
         Component tooltip = null;
+        boolean previewHovered = false;
         graphics.enableScissor(left(), TOP, right(), bottom());
         int rowMouseX = mouseY >= TOP && mouseY < bottom() ? surfaceX : Integer.MIN_VALUE;
         for (int i = 0; i < KEYS.get(page).size(); i++) {
@@ -119,6 +126,13 @@ public final class GroupConfigScreen extends com.starskyxiii.collapsible_groups.
                         contains(right() - 104, y + 8, 92, 20, rowMouseX, mouseY), press.isHeld("color:" + i)));
                 graphics.fill(right() - 122, y + 11, right() - 108, y + 25, i == 3 ? color | 0xFF000000 : color);
                 UiSkinRenderer.drawOutline(graphics, right() - 122, y + 11, 14, 14, UiPalette.OUTLINE_DARK);
+            } else if (SettingsSnapshot.TOOLTIP_PREVIEW_MODE_KEY.equals(key)) {
+                String modeLabel = label(key + "." + draft.tooltipPreviewMode.name().toLowerCase(java.util.Locale.ROOT)).getString();
+                UiSkinRenderer.drawButton(graphics, font, right() - 104, y + 8, 92, 20, modeLabel,
+                    UiSkinRenderer.buttonState(true, false,
+                        contains(right() - 104, y + 8, 92, 20, rowMouseX, mouseY), press.isHeld(key)));
+                graphics.item(previewIcon, right() - 126, y + 10);
+                previewHovered = contains(right() - 128, y + 8, 20, 20, rowMouseX, mouseY);
             } else if (page == 0 && i == 1) {
                 UiSkinRenderer.drawButton(graphics, font, right() - 104, y + 8, 92, 20,
                     text("manage_categories").getString(), UiSkinRenderer.buttonState(true, false,
@@ -146,6 +160,11 @@ public final class GroupConfigScreen extends com.starskyxiii.collapsible_groups.
             graphics.nextStratum();
             picker.render(graphics, mouseX, mouseY);
             graphics.pose().popMatrix();
+        } else if (previewHovered) {
+            var visibility = GroupPreviewTooltip.Visibility.resolve(false, draft.tooltipPreviewMode);
+            var preview = GroupPreviewTooltip.build(previewIcon.getHoverName().getString(), draft.groupNameColor,
+                1, 0, 0, false, visibility, () -> List.of(GroupPreviewEntry.ofItem(previewIcon)));
+            graphics.setTooltipForNextFrame(font, preview.lines(), preview.visual(), mouseX, mouseY);
         } else if (tooltip != null) graphics.setTooltipForNextFrame(font, font.split(tooltip, Math.min(260, width - 24)), mouseX, mouseY);
     }
 
@@ -174,6 +193,9 @@ public final class GroupConfigScreen extends com.starskyxiii.collapsible_groups.
         if (tab >= 0) return "tab:" + tab;
         if (page == 0 && y >= TOP && y < bottom() && contains(right() - 104, rowY(1) + 8, 92, 20, x, y)) return "categories";
         if (page == 1 && y >= TOP && y < bottom()) {
+            int previewRow = KEYS.get(page).indexOf(SettingsSnapshot.TOOLTIP_PREVIEW_MODE_KEY);
+            if (contains(right() - 104, rowY(previewRow) + 8, 92, 20, x, y))
+                return SettingsSnapshot.TOOLTIP_PREVIEW_MODE_KEY;
             for (int i = 1; i < 5; i++)
                 if (contains(right() - 104, rowY(i) + 8, 92, 20, x, y)) return "color:" + i;
         }
@@ -192,6 +214,13 @@ public final class GroupConfigScreen extends com.starskyxiii.collapsible_groups.
             else message = text(switch (result) {
                 case READ_FAILED -> "read_failed"; case SAVE_FAILED -> "save_failed"; default -> "apply_pending";
             });
+        } else if (command.equals(SettingsSnapshot.TOOLTIP_PREVIEW_MODE_KEY)) {
+            draft.tooltipPreviewMode = switch (draft.tooltipPreviewMode) {
+                case ALWAYS -> TooltipPreviewMode.SHIFT;
+                case SHIFT -> TooltipPreviewMode.NEVER;
+                case NEVER -> TooltipPreviewMode.ALWAYS;
+            };
+            message = null;
         } else if (command.startsWith("tab:")) {
             page = Integer.parseInt(command.substring(4)); scroll = 0; init();
         } else if (command.startsWith("color:")) {
@@ -248,10 +277,18 @@ public final class GroupConfigScreen extends com.starskyxiii.collapsible_groups.
     private String switchAt(double x, double y) {
         if (y < TOP || y >= bottom()) return null;
         for (int i = 0; i < KEYS.get(page).size(); i++) {
-            if (page == 0 && (i == 1 || i == 4) || page == 1 && i > 0 && i < 5) continue;
+            if (!isSwitchRow(i)) continue;
             if (contains(left(), rowY(i), right() - left() - 10, ROW - 3, x, y)) return KEYS.get(page).get(i);
         }
         return null;
+    }
+
+    private boolean isSwitchRow(int index) {
+        return switch (page) {
+            case 0 -> index != 1 && index != 4;
+            case 1 -> index == 0 || index == 5;
+            default -> true;
+        };
     }
 
     private void updateSwitchHover(double x, double y) {
@@ -284,8 +321,7 @@ public final class GroupConfigScreen extends com.starskyxiii.collapsible_groups.
             if (threshold.isFocused()) { setFocused(threshold); return threshold.mouseClicked(x, y, button); }
         }
         for (int i = 0; i < KEYS.get(page).size(); i++) if (contains(left(), rowY(i), right() - left() - 10, ROW - 3, x, y)) {
-            if (page == 0 && (i == 1 || i == 4)) return true;
-            if (page == 1 && i > 0 && i < 5) return true;
+            if (!isSwitchRow(i)) return true;
             toggle(i);
             switchHover.activated(KEYS.get(page).get(i));
             message = null;

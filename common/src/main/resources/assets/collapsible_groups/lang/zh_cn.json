@@ -473,5 +473,11 @@
   "collapsible_groups.configuration.defaultGroups.disabledCategories": "内置分类",
   "collapsible_groups.configuration.defaultGroups.disabledCategories.tooltip": "选择要启用的内置分类。你建立的自定义副本会保留。变更需回到主设置界面保存。",
   "collapsible_groups.configuration.ui.showCategorySidebar": "显示分类侧栏",
-  "collapsible_groups.configuration.ui.showCategorySidebar.tooltip": "显示分类侧栏及其切换按钮。关闭后，管理器将显示所有分类，并保留之前的筛选偏好。"
+  "collapsible_groups.configuration.ui.showCategorySidebar.tooltip": "显示分类侧栏及其切换按钮。关闭后，管理器将显示所有分类，并保留之前的筛选偏好。",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode": "提示框预览",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode.tooltip": "选择折叠分组的提示框何时显示内容预览。将鼠标悬停在箱子上即可试用。",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode.always": "始终显示",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode.shift": "按住 Shift",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode.never": "不显示",
+  "collapsible_groups.tooltip.preview_shift": "按住 Shift 预览内容"
 }

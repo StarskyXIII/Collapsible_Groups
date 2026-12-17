@@ -473,5 +473,11 @@
   "collapsible_groups.configuration.defaultGroups.disabledCategories": "內建分類",
   "collapsible_groups.configuration.defaultGroups.disabledCategories.tooltip": "選擇要啟用的內建分類。你建立的自訂副本會保留。變更需回到主設定畫面儲存。",
   "collapsible_groups.configuration.ui.showCategorySidebar": "顯示分類側欄",
-  "collapsible_groups.configuration.ui.showCategorySidebar.tooltip": "顯示分類側欄與開關按鈕。關閉時管理器顯示全部分類，並保留先前的篩選偏好。"
+  "collapsible_groups.configuration.ui.showCategorySidebar.tooltip": "顯示分類側欄與開關按鈕。關閉時管理器顯示全部分類，並保留先前的篩選偏好。",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode": "提示框預覽",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode.tooltip": "選擇收合群組的提示框何時顯示內容預覽。將游標移到箱子上即可試看。",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode.always": "總是顯示",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode.shift": "按住 Shift",
+  "collapsible_groups.configuration.ui.tooltipPreviewMode.never": "不顯示",
+  "collapsible_groups.tooltip.preview_shift": "按住 Shift 預覽內容"
 }

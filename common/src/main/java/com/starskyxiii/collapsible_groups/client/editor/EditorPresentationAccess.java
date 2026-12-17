@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 interface EditorPresentationAccess {
 	default void closeEditor() {}
@@ -25,6 +26,11 @@ interface EditorPresentationAccess {
 		AppearanceDraft appearance, List<PreviewEntry> headerIcons, List<PreviewEntry> entries, Font font,
 		PreviewFallbacks fallbacks, int mouseX, int mouseY, int heldPageDirection);
 	PreviewLayout layoutPreview(PreviewRect area, boolean expanded, int itemCount, int page);
+	default PreviewTooltip previewTooltip(String displayName, int nameColorRgb, int itemCount, int fluidCount,
+		int genericCount, boolean expanded, Supplier<List<PreviewEntry>> entries) {
+		return previewTooltip(displayName, nameColorRgb, itemCount, fluidCount, genericCount, expanded, entries.get());
+	}
+
 	PreviewTooltip previewTooltip(String displayName, int nameColorRgb, int itemCount, int fluidCount,
 		int genericCount, boolean expanded, List<PreviewEntry> entries);
 }

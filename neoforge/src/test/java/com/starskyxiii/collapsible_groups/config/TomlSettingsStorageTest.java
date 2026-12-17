@@ -31,13 +31,16 @@ class TomlSettingsStorageTest {
         draft.loadDefaultGroups = false;
         draft.groupNameColor = 0x123456;
         draft.disabledBuiltinCategories.add("missing:category");
+        assertEquals(TooltipPreviewMode.ALWAYS, draft.tooltipPreviewMode);
         draft.showCategorySidebar = false;
+        draft.tooltipPreviewMode = TooltipPreviewMode.SHIFT;
         storage.write(draft.snapshot());
         assertEquals(draft.snapshot(), storage.read());
         String saved = Files.readString(path);
         assertTrue(saved.contains("user note"));
         assertTrue(saved.contains("keep this"));
         assertTrue(saved.contains("custom = 17"));
+        assertTrue(saved.contains("tooltipPreviewMode = \"SHIFT\""));
         assertTrue(saved.contains("[debug]"));
     }
 

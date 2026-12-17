@@ -23,6 +23,7 @@ import com.starskyxiii.collapsible_groups.group.GroupIconDefinition;
 import com.starskyxiii.collapsible_groups.group.filter.GroupFilterEditorDraft;
 import com.starskyxiii.collapsible_groups.ingredient.IngredientSearchQuery;
 import com.starskyxiii.collapsible_groups.viewer.ViewerIngredientIdentity;
+import com.starskyxiii.collapsible_groups.platform.Services;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -30,6 +31,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -328,8 +330,15 @@ public class JeiEditorRuntimeAccess implements EditorRuntimeAccess {
 	@Override
 	public PreviewTooltip previewTooltip(String displayName, int nameColorRgb, int itemCount, int fluidCount,
 		int genericCount, boolean expanded, List<PreviewEntry> entries) {
+		return previewTooltip(displayName, nameColorRgb, itemCount, fluidCount, genericCount, expanded, () -> entries);
+	}
+
+	@Override
+	public PreviewTooltip previewTooltip(String displayName, int nameColorRgb, int itemCount, int fluidCount,
+		int genericCount, boolean expanded, Supplier<List<PreviewEntry>> entries) {
+		var visibility = GroupPreviewTooltip.Visibility.resolve(expanded, Services.CONFIG.tooltipPreviewMode());
 		GroupPreviewTooltip.Result result = GroupPreviewTooltip.build(displayName, nameColorRgb, itemCount,
-			fluidCount, genericCount, expanded, convertPreviewEntries(entries));
+			fluidCount, genericCount, expanded, visibility, () -> convertPreviewEntries(entries.get()));
 		return new PreviewTooltip(result.lines(), result.visual());
 	}
 

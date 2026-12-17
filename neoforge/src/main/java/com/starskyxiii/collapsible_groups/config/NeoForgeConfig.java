@@ -7,6 +7,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class NeoForgeConfig extends AcceptedConfigProvider {
     public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> DISABLED_BUILTIN_CATEGORIES;
     public static final ModConfigSpec.BooleanValue SHOW_CATEGORY_SIDEBAR;
+    public static final ModConfigSpec.EnumValue<TooltipPreviewMode> TOOLTIP_PREVIEW_MODE;
 	public static final ModConfigSpec.BooleanValue LOAD_DEFAULT_GROUPS;
 
 	// ui
@@ -65,6 +66,10 @@ public final class NeoForgeConfig extends AcceptedConfigProvider {
 		// [ui]
 		builder.translation("collapsible_groups.configuration.ui").push("ui");
         SHOW_CATEGORY_SIDEBAR = builder.define("showCategorySidebar", true);
+        TOOLTIP_PREVIEW_MODE = builder
+            .comment("When collapsed group tooltips show their preview grid: ALWAYS, SHIFT, or NEVER.")
+            .translation("collapsible_groups.configuration.ui.tooltipPreviewMode")
+            .defineEnum("tooltipPreviewMode", SettingsSnapshot.DEFAULTS.tooltipPreviewMode());
 		SHOW_MANAGER_BUTTON = builder
 			.comment("Whether to show the group manager button in the JEI ingredient list overlay.")
 			.translation("collapsible_groups.configuration.ui.showManagerButton")

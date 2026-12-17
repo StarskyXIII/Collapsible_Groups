@@ -462,10 +462,16 @@ public final class JeiIngredientFilterController {
 			.createTypedIngredient(GroupIcon.TYPE, icon, false)
 			.orElseThrow(() -> new IllegalStateException(
 				"JEI could not create a GroupIcon typed ingredient; GroupIcon.TYPE must be registered first"));
-		int previewSize = Math.min(header.children().size(), PreviewTooltipComponent.MAX_ENTRIES);
+		return new GroupHeaderElement(typedIcon,
+			buildCountLabel(header.itemCount(), header.fluidCount(), header.genericCount()),
+			() -> createHeaderPreview(header.children()), onToggle);
+	}
+
+	private static PreviewTooltipComponent createHeaderPreview(List<ViewerIngredient<ITypedIngredient<?>>> children) {
+		int previewSize = Math.min(children.size(), PreviewTooltipComponent.MAX_ENTRIES);
 		List<GroupPreviewEntry> preview = new ArrayList<>(previewSize);
 		List<ITypedIngredient<?>> generic = new ArrayList<>();
-		for (ViewerIngredient<ITypedIngredient<?>> child : header.children().subList(0, previewSize)) {
+		for (ViewerIngredient<ITypedIngredient<?>> child : children.subList(0, previewSize)) {
 			switch (child.kind()) {
 				case ITEM -> child.entry().getItemStack().ifPresent(stack -> preview.add(GroupPreviewEntry.ofItem(stack)));
 				case FLUID -> {
@@ -476,9 +482,7 @@ public final class JeiIngredientFilterController {
 			}
 		}
 		preview.addAll(com.starskyxiii.collapsible_groups.compat.jei.preview.JeiGroupPreviewEntries.fromTypedIngredients(generic));
-		return new GroupHeaderElement(typedIcon,
-			buildCountLabel(header.itemCount(), header.fluidCount(), header.genericCount()),
-			new PreviewTooltipComponent(preview, header.children().size()), onToggle);
+		return new PreviewTooltipComponent(preview, children.size());
 	}
 
 	private List<IElement<?>> createChildElements(ViewerProjection.GroupHeader<ITypedIngredient<?>> header) {
