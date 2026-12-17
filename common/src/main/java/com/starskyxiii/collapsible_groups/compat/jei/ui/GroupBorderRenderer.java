@@ -9,11 +9,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Stateless per-frame border renderer for expanded collapsible groups.
+ * Collects slot positions and draws connected borders for expanded collapsible groups.
  *
  * Modelled after REI's {@code CollapsedEntriesBorderRenderer}: slot overlays
  * call {@link #registerPosition} as they are individually drawn, then
- * {@link #renderAndClear} is called once at the end of JEI's foreground pass
+ * {@link #renderAndClear} is called once at the end of JEI's ingredient renderer pass
  * to draw all group borders in a single go and clear the accumulator.
  *
  * Because all positions are collected and drawn in the same render frame there
@@ -44,13 +44,12 @@ public final class GroupBorderRenderer {
 	}
 
 	// -----------------------------------------------------------------------
-	// Rendering (called from MixinIngredientListOverlay after all entries)
+	// Rendering (called from MixinIngredientListRenderer after all entries)
 	// -----------------------------------------------------------------------
 
 	/**
 	 * Draws the connected border for every group that registered positions this
-	 * frame, then clears the accumulator.  Called by
-	 * {@code MixinIngredientListOverlay} at the tail of {@code drawForeground}.
+	 * pass, then clears the accumulator while the ingredient grid scissor is still active.
 	 */
 	public static void renderAndClear(GuiGraphics guiGraphics) {
 		if (framePositions.isEmpty()) return;

@@ -5,10 +5,20 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AnnotationNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.List;
 
+import static com.starskyxiii.collapsible_groups.compat.jei.runtime.JeiInputAbiTest.method;
+import static com.starskyxiii.collapsible_groups.compat.jei.runtime.JeiInputAbiTest.read;
+import static com.starskyxiii.collapsible_groups.compat.jei.runtime.JeiInputAbiTest.readMixin;
+import static com.starskyxiii.collapsible_groups.compat.jei.runtime.JeiInputAbiTest.value;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,6 +35,37 @@ class JeiOverlayRenderContractTest {
 			"drawScreen",
 			"(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/gui/GuiGraphics;IIF)V"
 		);
+	}
+
+	@Test
+	void connectedBordersDrawBeforeSmoothScrollScissorIsReleased() throws IOException {
+		try (InputStream stream = getClass().getClassLoader().getResourceAsStream(
+			"mezz/jei/gui/overlay/ingredients/IngredientGrid.class")) {
+			assertNotNull(stream);
+			var grid = read(stream.readAllBytes());
+			List<String> drawCalls = calls(method(grid, "draw")).stream().map(c -> c.name).toList();
+			int enable = drawCalls.indexOf("enableScissor");
+			int contents = drawCalls.indexOf("drawContents");
+			int disable = drawCalls.indexOf("disableScissor");
+			assertTrue(enable >= 0 && enable < contents && contents < disable, drawCalls.toString());
+			assertTrue(calls(method(grid, "drawContents")).stream().anyMatch(c ->
+				c.owner.equals("mezz/jei/gui/overlay/ingredients/IngredientListRenderer") && c.name.equals("render")));
+		}
+		for (String loader : List.of("forge", "fabric")) {
+			var hook = method(readMixin(loader, "MixinIngredientListRenderer"), "cg$drawConnectedBorders");
+			var injection = hook.visibleAnnotations.stream()
+				.filter(a -> a.desc.endsWith("/Inject;")).findFirst().orElseThrow();
+			assertEquals(1, value(injection, "require"), loader);
+			var at = (AnnotationNode) ((List<?>) value(injection, "at")).get(0);
+			assertEquals("RETURN", value(at, "value"), loader);
+			assertTrue(calls(hook).stream().anyMatch(c -> c.name.equals("renderAndClear")
+				&& c.owner.endsWith("/GroupBorderRenderer")), loader);
+		}
+	}
+
+	private static List<MethodInsnNode> calls(MethodNode method) {
+		return Arrays.stream(method.instructions.toArray())
+			.filter(MethodInsnNode.class::isInstance).map(MethodInsnNode.class::cast).toList();
 	}
 
 	private static void assertProductionCall(String callerName, String targetName, String targetDescriptor)

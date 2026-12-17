@@ -19,6 +19,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class JeiInputAbiTest {
 	@Test
+	void ingredientFilterSourceChangeHooksMatchPinnedJei() throws IOException {
+		for (Path artifact : artifacts()) {
+			String loader = artifact.getFileName().toString().contains("-forge-") ? "forge" : "fabric";
+			var mixin = readMixin(loader, "MixinIngredientFilter");
+			var injection = method(mixin, "cg$onSourceChanged").visibleAnnotations.stream()
+				.filter(a -> a.desc.endsWith("/Inject;")).findFirst().orElseThrow();
+			try (ZipFile jar = new ZipFile(artifact.toFile())) {
+				var filter = read(jar, "mezz/jei/gui/ingredients/IngredientFilter");
+				for (Object selector : (List<?>) value(injection, "method")) {
+					assertEquals(1, filter.methods.stream()
+						.filter(m -> selector.equals(m.name) || selector.equals(m.name + m.desc)).count(),
+						() -> loader + " JEI source-change hook " + selector);
+				}
+			}
+		}
+	}
+
+	@Test
 	void forgeSearchInterfaceBridgesReachThePackagedJeiOverrides() throws IOException {
 		ClassNode bridge = readMixin("forge", "MixinGuiTextFieldFilter");
 		Path artifact = artifacts().stream().filter(p -> p.getFileName().toString().contains("-forge-")).findFirst().orElseThrow();

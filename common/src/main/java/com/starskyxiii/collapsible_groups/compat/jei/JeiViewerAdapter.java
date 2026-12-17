@@ -42,6 +42,7 @@ import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.api.runtime.IIngredientManager;
 import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -503,7 +504,7 @@ public final class JeiViewerAdapter implements ViewerAdapter<ITypedIngredient<?>
 			IJeiRuntime runtime = JeiRuntimeHolder.get();
 			if (runtime == null) return List.of();
 			return runtime.getIngredientManager().getIngredientRenderer(typed.getType())
-				.getTooltip(typed.getIngredient(), TooltipFlag.Default.NORMAL);
+				.getTooltip(typed.getIngredient(), Minecraft.getInstance().player, TooltipFlag.Default.NORMAL);
 		}
 	}
 

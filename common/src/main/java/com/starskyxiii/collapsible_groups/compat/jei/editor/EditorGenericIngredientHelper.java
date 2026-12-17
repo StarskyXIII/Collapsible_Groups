@@ -15,6 +15,7 @@ import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientRenderer;
 import mezz.jei.api.ingredients.IIngredientType;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.TooltipFlag;
@@ -49,7 +50,7 @@ final class EditorGenericIngredientHelper {
 				? resourceLocation.toString()
 				: uid.valueId();
 			String identityValueId = uid.valueId();
-			List<Component> tooltipLines = renderer.getTooltip(ref.ingredient(), TooltipFlag.Default.NORMAL);
+			List<Component> tooltipLines = renderer.getTooltip(ref.ingredient(), Minecraft.getInstance().player, TooltipFlag.Default.NORMAL);
 			Component displayName = tooltipLines.isEmpty() ? Component.literal(resourceId) : tooltipLines.get(0);
 			Set<String> tagIds = helper.getTagStream(ref.ingredient())
 				.map(Object::toString)
