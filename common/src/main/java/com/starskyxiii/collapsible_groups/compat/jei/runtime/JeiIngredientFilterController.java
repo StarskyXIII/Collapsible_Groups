@@ -18,6 +18,7 @@ import com.starskyxiii.collapsible_groups.platform.Services;
 import com.starskyxiii.collapsible_groups.viewer.ViewerIngredient;
 import com.starskyxiii.collapsible_groups.viewer.GroupCandidateIndex;
 import com.starskyxiii.collapsible_groups.viewer.GroupIndexUpdate;
+import com.starskyxiii.collapsible_groups.viewer.GroupsOnlyQuery;
 import com.starskyxiii.collapsible_groups.viewer.ViewerProjection;
 import com.starskyxiii.collapsible_groups.viewer.ViewerSearchSnapshot;
 import mezz.jei.api.ingredients.IIngredientHelper;
@@ -41,6 +42,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import mezz.jei.common.util.Translator;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -69,6 +71,8 @@ public final class JeiIngredientFilterController {
 	private @Nullable Map<String, List<IElement<?>>> childrenByGroupId;
 	private @Nullable ViewerProjection<ITypedIngredient<?>> projection;
 	private @Nullable EmptyQueryCache emptyQueryCache;
+	private String lastQuery = "";
+	private GroupsOnlyQuery parsedQuery = GroupsOnlyQuery.parse("");
 	private volatile @Nullable JeiViewerAdapter.IngredientSourceSnapshot cachedSource;
 	private volatile boolean retired;
 	private final AtomicBoolean sourceDirty = new AtomicBoolean();
@@ -135,9 +139,14 @@ public final class JeiIngredientFilterController {
 		applyPendingSourceChanges();
 		List<IElement<?>> current = displayCache.get();
 		if (current == null) {
-			String raw = filterText.get();
-			String normalizedSearch = Translator.toLowercaseWithLocale(raw);
-			buildStructureCache(uncachedIngredients.apply(normalizedSearch).toList(), raw, normalizedSearch.isEmpty());
+			String raw = Objects.requireNonNullElse(filterText.get(), "");
+			if (!raw.equals(lastQuery)) {
+				parsedQuery = GroupsOnlyQuery.parse(raw);
+				lastQuery = raw;
+			}
+			String searchText = parsedQuery.groupsOnly() ? parsedQuery.strippedQuery() : raw;
+			String normalizedSearch = Translator.toLowercaseWithLocale(searchText);
+			buildStructureCache(searchText, normalizedSearch);
 			current = buildDisplayFromCache();
 			setDisplayCache.accept(current);
 		}
@@ -303,8 +312,10 @@ public final class JeiIngredientFilterController {
 		);
 	}
 
-	private void buildStructureCache(List<ITypedIngredient<?>> ingredients, String searchText, boolean emptyQuery) {
+	private void buildStructureCache(String searchText, String normalizedSearch) {
 		long traceStart = hooks.traceBuilds() ? PerformanceTrace.begin() : 0L;
+		boolean emptyQuery = normalizedSearch.isEmpty();
+		boolean groupsOnly = parsedQuery.groupsOnly();
 		JeiIngredientSourceState.SourceToken expected;
 		long revision;
 		JeiViewerAdapter.IngredientSourceSnapshot source;
@@ -313,7 +324,15 @@ public final class JeiIngredientFilterController {
 			revision = sourceRevision;
 			source = cachedSource;
 		}
-		if (source == null) source = new JeiViewerAdapter.IngredientSourceSnapshot(uncachedIngredients.apply("").toList());
+		// A token-only query can use the same full ingredient source as the ordinary empty query.
+		List<ITypedIngredient<?>> ingredients;
+		if (groupsOnly && emptyQuery) {
+			if (source == null) source = new JeiViewerAdapter.IngredientSourceSnapshot(uncachedIngredients.apply("").toList());
+			ingredients = source.ingredients();
+		} else {
+			ingredients = uncachedIngredients.apply(normalizedSearch).toList();
+			if (source == null) source = new JeiViewerAdapter.IngredientSourceSnapshot(uncachedIngredients.apply("").toList());
+		}
 		synchronized (this) {
 			if (sourceRevision != revision) {
 				installRawStructure(ingredients);
@@ -362,7 +381,7 @@ public final class JeiIngredientFilterController {
 		}
 
 		ViewerProjection<ITypedIngredient<?>> projected = adapter.project(ingredients, searchText,
-			Services.CONFIG.searchUngroupSmallGroups(), Services.CONFIG.searchUngroupThreshold(),
+			(!groupsOnly || emptyQuery) && Services.CONFIG.searchUngroupSmallGroups(), Services.CONFIG.searchUngroupThreshold(),
 			GroupRegistry::isExpandedById, readyGeneration);
 		var search = adapter.searchState().snapshot();
 		List<IElement<?>> newBaseList = new ArrayList<>();
@@ -398,7 +417,7 @@ public final class JeiIngredientFilterController {
 
 	private void installRawStructure(List<ITypedIngredient<?>> ingredients) {
 		emptyQueryCache = null;
-		RawStructure rawStructure = buildRawStructure(ingredients);
+		RawStructure rawStructure = buildRawStructure(parsedQuery.groupsOnly() ? List.of() : ingredients);
 		baseList = rawStructure.elements();
 		baseListGroupIds = rawStructure.groupIds();
 		childrenByGroupId = rawStructure.childrenByGroupId();
@@ -441,9 +460,11 @@ public final class JeiIngredientFilterController {
 			}
 		}
 		List<IElement<?>> result = new ArrayList<>(baseList.size());
+		boolean groupsOnly = parsedQuery.groupsOnly();
 		for (int i = 0; i < baseList.size(); i++) {
-			result.add(baseList.get(i));
 			String groupId = baseListGroupIds.get(i);
+			if (groupsOnly && groupId == null) continue;
+			result.add(baseList.get(i));
 			var header = expanded.get(groupId);
 			if (header != null) {
 				result.addAll(childrenByGroupId.computeIfAbsent(groupId, id -> createChildElements(header)));

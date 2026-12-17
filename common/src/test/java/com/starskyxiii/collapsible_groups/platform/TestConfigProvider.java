@@ -3,6 +3,12 @@ package com.starskyxiii.collapsible_groups.platform;
 import com.starskyxiii.collapsible_groups.platform.services.IConfigProvider;
 
 public final class TestConfigProvider implements IConfigProvider {
+	private int searchUngroupThreshold;
+
+	public void setSearchUngroupThreshold(int threshold) {
+		searchUngroupThreshold = threshold;
+	}
+
 	@Override
 	public boolean loadDefaultGroups() {
 		return false;
@@ -22,12 +28,12 @@ public final class TestConfigProvider implements IConfigProvider {
 
 	@Override
 	public boolean searchUngroupSmallGroups() {
-		return false;
+		return searchUngroupThreshold > 0;
 	}
 
 	@Override
 	public int searchUngroupThreshold() {
-		return 0;
+		return searchUngroupThreshold;
 	}
 
 	@Override
