@@ -1,5 +1,6 @@
 package com.starskyxiii.collapsible_groups.client.editor;
 
+
 import com.starskyxiii.collapsible_groups.client.editor.EditorRuntimeAccess.PreviewEntry;
 import com.starskyxiii.collapsible_groups.client.editor.EditorRuntimeAccess.PreviewFallbacks;
 import com.starskyxiii.collapsible_groups.client.editor.EditorRuntimeAccess.PreviewLayout;
@@ -12,6 +13,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 interface EditorPresentationAccess {
 	default void closeEditor() {}
@@ -26,5 +28,5 @@ interface EditorPresentationAccess {
 		PreviewFallbacks fallbacks, int mouseX, int mouseY, int heldPageDirection);
 	PreviewLayout layoutPreview(PreviewRect area, boolean expanded, int itemCount, int page);
 	PreviewTooltip previewTooltip(String displayName, int nameColorRgb, int itemCount, int fluidCount,
-		int genericCount, boolean expanded, List<PreviewEntry> entries);
+		int genericCount, boolean expanded, Supplier<List<PreviewEntry>> entries);
 }

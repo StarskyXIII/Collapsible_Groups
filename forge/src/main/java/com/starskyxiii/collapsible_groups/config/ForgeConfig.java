@@ -15,6 +15,8 @@ public final class ForgeConfig extends AcceptedConfigProvider {
 
 	// ui
 
+	public static final ForgeConfigSpec.EnumValue<TooltipPreviewMode> TOOLTIP_PREVIEW_MODE;
+
 	/** Whether to show the group manager button in the JEI overlay. */
 	public static final ForgeConfigSpec.BooleanValue SHOW_MANAGER_BUTTON;
 
@@ -70,6 +72,9 @@ public final class ForgeConfig extends AcceptedConfigProvider {
 		// [ui]
 		builder.push("ui");
         SHOW_CATEGORY_SIDEBAR = builder.define("showCategorySidebar", true);
+		TOOLTIP_PREVIEW_MODE = builder
+			.comment("When collapsed groups show their ingredient preview grid.")
+			.defineEnum(TooltipPreviewMode.CONFIG_KEY, TooltipPreviewMode.ALWAYS);
 		SHOW_MANAGER_BUTTON = builder
 			.comment("Whether to show the group manager button in the JEI ingredient list overlay.")
 			.define("showManagerButton", true);

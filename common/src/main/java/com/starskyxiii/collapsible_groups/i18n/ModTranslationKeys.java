@@ -672,6 +672,7 @@ public final class ModTranslationKeys {
 	public static final String TOOLTIP_COLLAPSE = "collapsible_groups.tooltip.collapse";
 
 	public static final String TOOLTIP_EXPAND = "collapsible_groups.tooltip.expand";
+	public static final String TOOLTIP_PREVIEW_SHIFT = "collapsible_groups.tooltip.preview_shift";
 
 	public static final String EDITOR_RULES_OTHER_TAG = "collapsible_groups.editor.rules.other_tag";
 	public static final String EDITOR_RULES_OTHER_ID = "collapsible_groups.editor.rules.other_id";

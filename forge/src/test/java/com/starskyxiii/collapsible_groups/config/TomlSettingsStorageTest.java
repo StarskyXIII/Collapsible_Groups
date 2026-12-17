@@ -28,6 +28,8 @@ class TomlSettingsStorageTest {
         Files.writeString(path, "# user note\n[ui]\n# keep this\ncustom = 17\nsearchUngroupThreshold = 12\n");
         var storage = new TomlSettingsStorage(path);
         var draft = new SettingsDraft(storage.read());
+        assertEquals(TooltipPreviewMode.ALWAYS, draft.tooltipPreviewMode);
+        draft.tooltipPreviewMode = TooltipPreviewMode.SHIFT;
         draft.loadDefaultGroups = false;
         draft.groupNameColor = 0x123456;
         draft.disabledBuiltinCategories.add("missing:category");
@@ -38,6 +40,7 @@ class TomlSettingsStorageTest {
         assertTrue(saved.contains("user note"));
         assertTrue(saved.contains("keep this"));
         assertTrue(saved.contains("custom = 17"));
+        assertTrue(saved.contains("tooltipPreviewMode = \"SHIFT\""));
         assertTrue(saved.contains("[debug]"));
     }
 

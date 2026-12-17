@@ -1,11 +1,14 @@
 package com.starskyxiii.collapsible_groups.platform.services;
 
+import com.starskyxiii.collapsible_groups.config.TooltipPreviewMode;
+
 /**
  * Platform-agnostic access to mod configuration values used by common code.
  * Each loader provides its own implementation (NeoForge via ModConfigSpec,
  * Fabric/Forge via their respective config systems).
  */
 public interface IConfigProvider {
+    default TooltipPreviewMode tooltipPreviewMode() { return TooltipPreviewMode.ALWAYS; }
     default java.util.Set<String> disabledBuiltinCategories() { return java.util.Set.of(); }
     default boolean showCategorySidebar() { return true; }
     default com.starskyxiii.collapsible_groups.config.SettingsController settings() {

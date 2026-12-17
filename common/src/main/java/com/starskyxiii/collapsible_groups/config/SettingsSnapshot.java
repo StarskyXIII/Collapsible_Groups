@@ -13,12 +13,17 @@ public record SettingsSnapshot(
     int collapsedGroupBackgroundColor, int expandedGroupBackgroundColor,
     int groupNameColor, int expandedGroupBorderColor,
     boolean debugTimingEnabled, boolean debugStartupIndexVerificationEnabled,
-    boolean debugEditorIndexVerificationEnabled, Set<String> disabledBuiltinCategories, boolean showCategorySidebar
+    boolean debugEditorIndexVerificationEnabled, Set<String> disabledBuiltinCategories, boolean showCategorySidebar,
+    TooltipPreviewMode tooltipPreviewMode
 ) {
     public static final SettingsSnapshot DEFAULTS = new SettingsSnapshot(
-        true, true, true, true, 5, 0x24FFFFFF, 0x24FFFFFF, 0xFFAA00, 0x66FFFFFF, false, false, false, Set.of(), true);
+        true, true, true, true, 5, 0x24FFFFFF, 0x24FFFFFF, 0xFFAA00, 0x66FFFFFF, false, false, false, Set.of(), true,
+        TooltipPreviewMode.ALWAYS);
+
+    private static final String TOOLTIP_PREVIEW_KEY = "ui." + TooltipPreviewMode.CONFIG_KEY;
 
     public SettingsSnapshot {
+        java.util.Objects.requireNonNull(tooltipPreviewMode);
         if (searchUngroupThreshold < 0) throw new IllegalArgumentException("searchUngroupThreshold");
         groupNameColor &= 0xFFFFFF;
         TreeSet<String> categories = new TreeSet<>(disabledBuiltinCategories);
@@ -37,7 +42,7 @@ public record SettingsSnapshot(
             color(read, "ui.expandedGroupBorderColor", DEFAULTS.expandedGroupBorderColor, false),
             bool(read, "debug.enableTimingLogs", false), bool(read, "debug.verifyStartupIndex", false),
             bool(read, "debug.verifyEditorPreviewIndex", false), categories(read.apply("defaultGroups.disabledCategories")),
-            bool(read, "ui.showCategorySidebar", true));
+            bool(read, "ui.showCategorySidebar", true), previewMode(read.apply(TOOLTIP_PREVIEW_KEY)));
     }
 
     public void write(BiConsumer<String, Object> write) {
@@ -46,6 +51,7 @@ public record SettingsSnapshot(
         write.accept("ui.showCategorySidebar", showCategorySidebar);
         write.accept("ui.showManagerButton", showManagerButton);
         write.accept("ui.showGroupBackgrounds", showGroupBackgrounds);
+        write.accept(TOOLTIP_PREVIEW_KEY, tooltipPreviewMode.name());
         write.accept("ui.searchUngroupSmallGroups", searchUngroupSmallGroups);
         write.accept("ui.searchUngroupThreshold", searchUngroupThreshold);
         write.accept("ui.collapsedGroupBackgroundColor", hex(collapsedGroupBackgroundColor, false));
@@ -59,6 +65,12 @@ public record SettingsSnapshot(
 
     public static boolean validCategoryId(Object value) {
         return value instanceof String id && !id.isBlank() && id.contains(":") && ResourceLocation.tryParse(id) != null;
+    }
+
+    private static TooltipPreviewMode previewMode(Object value) {
+        if (value == null) return DEFAULTS.tooltipPreviewMode;
+        if (value instanceof String name) return TooltipPreviewMode.valueOf(name);
+        throw new IllegalArgumentException(TOOLTIP_PREVIEW_KEY);
     }
 
     private static Set<String> categories(Object value) {

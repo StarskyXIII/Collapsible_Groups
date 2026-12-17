@@ -6,10 +6,10 @@ import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewEntry;
 import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewTooltip;
 import com.starskyxiii.collapsible_groups.client.preview.PreviewTooltipComponent;
 import com.starskyxiii.collapsible_groups.compat.jei.ui.GroupThemeResolver;
-import com.starskyxiii.collapsible_groups.i18n.ModTranslationKeys;
+import com.starskyxiii.collapsible_groups.config.TooltipPreviewMode;
+import com.starskyxiii.collapsible_groups.platform.Services;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -80,29 +80,38 @@ public final class GroupHeaderEmiStack extends EmiStack {
 
 	@Override
 	public List<Component> getTooltipText() {
-		return List.of(themedName(), GroupPreviewTooltip.buildCountLabel(
-			header.itemCount(), header.fluidCount(), header.genericCount()), actionHint());
+		TooltipPreviewMode mode = Services.CONFIG.tooltipPreviewMode();
+		return tooltipText(mode, GroupPreviewTooltip.isPreviewShiftHeld(header.expanded(), mode));
+	}
+
+	List<Component> tooltipText(TooltipPreviewMode mode, boolean shiftDown) {
+		List<Component> lines = List.of(themedName(), GroupPreviewTooltip.buildCountLabel(
+			header.itemCount(), header.fluidCount(), header.genericCount()), GroupPreviewTooltip.actionHint(header.expanded()));
+		if (!GroupPreviewTooltip.showsShiftHint(header.expanded(), mode, shiftDown)) return lines;
+		return List.of(lines.get(0), lines.get(1), lines.get(2), GroupPreviewTooltip.shiftHint());
 	}
 
 	@Override
 	public List<ClientTooltipComponent> getTooltip() {
+		TooltipPreviewMode mode = Services.CONFIG.tooltipPreviewMode();
+		return tooltip(mode, GroupPreviewTooltip.isPreviewShiftHeld(header.expanded(), mode));
+	}
+
+	List<ClientTooltipComponent> tooltip(TooltipPreviewMode mode, boolean shiftDown) {
+		List<Component> lines = tooltipText(mode, shiftDown);
 		List<ClientTooltipComponent> result = new ArrayList<>();
-		result.add(ClientTooltipComponent.create(themedName().getVisualOrderText()));
-		result.add(ClientTooltipComponent.create(GroupPreviewTooltip.buildCountLabel(
-			header.itemCount(), header.fluidCount(), header.genericCount()).getVisualOrderText()));
-		if (!header.expanded()) result.add(new PreviewTooltipComponent(previewEntries()));
-		result.add(ClientTooltipComponent.create(actionHint().getVisualOrderText()));
+		for (int i = 0; i < lines.size(); i++) {
+			if (i == 2 && mode.showsPreview(header.expanded(), shiftDown)) {
+				result.add(new PreviewTooltipComponent(previewEntries()));
+			}
+			result.add(ClientTooltipComponent.create(lines.get(i).getVisualOrderText()));
+		}
 		return List.copyOf(result);
 	}
 
 	private Component themedName() {
 		return getName().copy().withStyle(style -> style.withColor(
 			TextColor.fromRgb(GroupThemeResolver.groupNameColor(groupId()))));
-	}
-
-	private Component actionHint() {
-		String key = header.expanded() ? ModTranslationKeys.TOOLTIP_COLLAPSE : ModTranslationKeys.TOOLTIP_EXPAND;
-		return Component.translatable(key).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
 	}
 
 	List<GroupPreviewEntry> previewEntries() {

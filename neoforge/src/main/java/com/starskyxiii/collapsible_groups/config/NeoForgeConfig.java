@@ -11,6 +11,8 @@ public final class NeoForgeConfig extends AcceptedConfigProvider {
 
 	// ui
 
+	public static final ModConfigSpec.EnumValue<TooltipPreviewMode> TOOLTIP_PREVIEW_MODE;
+
 	/** Whether to show the group manager button in the JEI overlay. */
 	public static final ModConfigSpec.BooleanValue SHOW_MANAGER_BUTTON;
 
@@ -65,6 +67,10 @@ public final class NeoForgeConfig extends AcceptedConfigProvider {
 		// [ui]
 		builder.translation("collapsible_groups.configuration.ui").push("ui");
         SHOW_CATEGORY_SIDEBAR = builder.define("showCategorySidebar", true);
+		TOOLTIP_PREVIEW_MODE = builder
+			.comment("When collapsed groups show their ingredient preview grid.")
+			.translation("collapsible_groups.configuration.ui.tooltipPreviewMode")
+			.defineEnum(TooltipPreviewMode.CONFIG_KEY, TooltipPreviewMode.ALWAYS);
 		SHOW_MANAGER_BUTTON = builder
 			.comment("Whether to show the group manager button in the JEI ingredient list overlay.")
 			.translation("collapsible_groups.configuration.ui.showManagerButton")

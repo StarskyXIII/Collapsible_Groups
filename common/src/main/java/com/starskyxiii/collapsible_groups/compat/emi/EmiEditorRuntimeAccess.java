@@ -1,5 +1,8 @@
 package com.starskyxiii.collapsible_groups.compat.emi;
 
+import com.starskyxiii.collapsible_groups.config.TooltipPreviewMode;
+import com.starskyxiii.collapsible_groups.platform.Services;
+
 import com.starskyxiii.collapsible_groups.ingredient.IngredientTypeIds;
 import com.starskyxiii.collapsible_groups.client.editor.EditorIngredientTypes;
 import com.starskyxiii.collapsible_groups.client.editor.EditorIngredientTags;
@@ -46,6 +49,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /** EMI implementation of the editor boundary. No JEI runtime object is consulted. */
 final class EmiEditorRuntimeAccess implements EditorRuntimeAccess {
@@ -422,9 +426,11 @@ final class EmiEditorRuntimeAccess implements EditorRuntimeAccess {
 	}
 
 	@Override public PreviewTooltip previewTooltip(String displayName, int nameColorRgb, int itemCount,
-		int fluidCount, int genericCount, boolean expanded, List<PreviewEntry> entries) {
+		int fluidCount, int genericCount, boolean expanded, Supplier<List<PreviewEntry>> entries) {
+		TooltipPreviewMode mode = Services.CONFIG.tooltipPreviewMode();
 		GroupPreviewTooltip.Result result = GroupPreviewTooltip.build(displayName, nameColorRgb, itemCount,
-			fluidCount, genericCount, expanded, previewEntries(entries));
+			fluidCount, genericCount, expanded, mode, GroupPreviewTooltip.isPreviewShiftHeld(expanded, mode),
+			() -> previewEntries(entries.get()));
 		return new PreviewTooltip(result.lines(), result.visual());
 	}
 

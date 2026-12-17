@@ -654,7 +654,7 @@ public class GroupEditorScreen extends Screen {
 				EditorRuntimeAccess.PreviewTooltip result = EditorRuntimeServices.get().previewTooltip(
 					name, nameColor & 0x00FFFFFF,
 					rightPanel.groupItems().size(), rightPanel.groupFluids().size(), rightPanel.groupGeneric().size(),
-					settingsPreviewExpanded, settingsPreviewEntries());
+					settingsPreviewExpanded, this::settingsPreviewEntries);
 				previewHoverLines = result.lines();
 				previewHoverVisual = result.visual();
 			} else {

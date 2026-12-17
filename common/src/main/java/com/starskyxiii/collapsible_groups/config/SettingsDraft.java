@@ -6,6 +6,7 @@ public final class SettingsDraft {
     public boolean loadDefaultGroups;
     public boolean showManagerButton;
     public boolean showGroupBackgrounds;
+    public TooltipPreviewMode tooltipPreviewMode;
     public boolean searchUngroupSmallGroups;
     public String searchUngroupThreshold;
     public int collapsedGroupBackgroundColor;
@@ -22,6 +23,7 @@ public final class SettingsDraft {
         loadDefaultGroups = value.loadDefaultGroups();
         showManagerButton = value.showManagerButton();
         showGroupBackgrounds = value.showGroupBackgrounds();
+        tooltipPreviewMode = value.tooltipPreviewMode();
         searchUngroupSmallGroups = value.searchUngroupSmallGroups();
         searchUngroupThreshold = Integer.toString(value.searchUngroupThreshold());
         collapsedGroupBackgroundColor = value.collapsedGroupBackgroundColor();
@@ -38,7 +40,7 @@ public final class SettingsDraft {
             searchUngroupSmallGroups, Integer.parseInt(searchUngroupThreshold.trim()),
             collapsedGroupBackgroundColor, expandedGroupBackgroundColor, groupNameColor, expandedGroupBorderColor,
             debugTimingEnabled, debugStartupIndexVerificationEnabled, debugEditorIndexVerificationEnabled,
-            disabledBuiltinCategories, showCategorySidebar);
+            disabledBuiltinCategories, showCategorySidebar, tooltipPreviewMode);
     }
 
     public boolean valid() {

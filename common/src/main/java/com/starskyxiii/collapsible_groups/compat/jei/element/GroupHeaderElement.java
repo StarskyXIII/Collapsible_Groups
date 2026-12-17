@@ -1,9 +1,10 @@
 package com.starskyxiii.collapsible_groups.compat.jei.element;
 
+import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewTooltip;
 import com.starskyxiii.collapsible_groups.client.preview.PreviewTooltipComponent;
 import com.starskyxiii.collapsible_groups.compat.jei.runtime.GroupRegistry;
 import com.starskyxiii.collapsible_groups.compat.jei.ui.GroupThemeResolver;
-import com.starskyxiii.collapsible_groups.i18n.ModTranslationKeys;
+import com.starskyxiii.collapsible_groups.config.TooltipPreviewMode;
 import com.starskyxiii.collapsible_groups.platform.Services;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.common.input.UserInput;
@@ -19,7 +20,6 @@ import mezz.jei.gui.bookmarks.IBookmark;
 import mezz.jei.gui.overlay.elements.IElement;
 import mezz.jei.gui.overlay.ingredients.IngredientGridTooltipHelper;
 import mezz.jei.gui.util.FocusUtil;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
@@ -27,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Unified JEI element for all collapsible group header slots.
@@ -36,18 +37,19 @@ public final class GroupHeaderElement implements IElement<GroupIcon>, PreRenderI
 
 	private final ITypedIngredient<GroupIcon> typedIcon;
 	private final Component countLabel;
-	private final PreviewTooltipComponent preview;
+	private final Supplier<PreviewTooltipComponent> previewFactory;
+	private PreviewTooltipComponent preview;
 	private final Runnable onToggle;
 
 	public GroupHeaderElement(
 		ITypedIngredient<GroupIcon> typedIcon,
 		Component countLabel,
-		PreviewTooltipComponent preview,
+		Supplier<PreviewTooltipComponent> previewFactory,
 		Runnable onToggle
 	) {
 		this.typedIcon = typedIcon;
 		this.countLabel = countLabel;
-		this.preview = preview;
+		this.previewFactory = previewFactory;
 		this.onToggle = onToggle;
 	}
 
@@ -83,14 +85,21 @@ public final class GroupHeaderElement implements IElement<GroupIcon>, PreRenderI
 	@Override
 	public void getTooltip(JeiTooltip tooltip, IngredientGridTooltipHelper tooltipHelper,
 	                       IIngredientRenderer<GroupIcon> renderer, IIngredientHelper<GroupIcon> helper) {
+		boolean expanded = icon().isExpanded();
+		TooltipPreviewMode mode = Services.CONFIG.tooltipPreviewMode();
+		addTooltip(tooltip, expanded, mode, GroupPreviewTooltip.isPreviewShiftHeld(expanded, mode));
+	}
+
+	void addTooltip(JeiTooltip tooltip, boolean expanded, TooltipPreviewMode mode, boolean shiftDown) {
 		tooltip.add(icon().displayNameComponent().copy()
 			.withStyle(style -> style.withColor(TextColor.fromRgb(GroupThemeResolver.groupNameColor(icon().groupId())))));
 		tooltip.add(countLabel);
-		if (!icon().isExpanded()) {
+		if (mode.showsPreview(expanded, shiftDown)) {
+			if (preview == null) preview = previewFactory.get();
 			tooltip.add(preview);
 		}
-		String actionKey = icon().isExpanded() ? ModTranslationKeys.TOOLTIP_COLLAPSE : ModTranslationKeys.TOOLTIP_EXPAND;
-		tooltip.add(Component.translatable(actionKey).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+		tooltip.add(GroupPreviewTooltip.actionHint(expanded));
+		if (GroupPreviewTooltip.showsShiftHint(expanded, mode, shiftDown)) tooltip.add(GroupPreviewTooltip.shiftHint());
 	}
 
 	@Override

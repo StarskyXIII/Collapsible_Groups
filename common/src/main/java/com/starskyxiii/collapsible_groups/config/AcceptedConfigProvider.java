@@ -15,6 +15,7 @@ public abstract class AcceptedConfigProvider implements IConfigProvider, Setting
     @Override public boolean loadDefaultGroups() { return settings.snapshot().loadDefaultGroups(); }
     @Override public boolean showManagerButton() { return settings.snapshot().showManagerButton(); }
     @Override public boolean showGroupBackgrounds() { return settings.snapshot().showGroupBackgrounds(); }
+    @Override public TooltipPreviewMode tooltipPreviewMode() { return settings.snapshot().tooltipPreviewMode(); }
     @Override public boolean searchUngroupSmallGroups() { return settings.snapshot().searchUngroupSmallGroups(); }
     @Override public int searchUngroupThreshold() { return settings.snapshot().searchUngroupThreshold(); }
     @Override public int collapsedGroupBackgroundColor() { return settings.snapshot().collapsedGroupBackgroundColor(); }

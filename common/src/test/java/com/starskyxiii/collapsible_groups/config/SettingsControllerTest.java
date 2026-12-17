@@ -14,6 +14,28 @@ import static org.junit.jupiter.api.Assertions.*;
 class SettingsControllerTest {
     @TempDir Path directory;
 
+    @Test void previewModeDefaultsForLegacyJsonAndTakesEffectOnSaveAndReload() throws Exception {
+        Path path = directory.resolve("settings.json");
+        Files.writeString(path, "{\"ui\":{\"showManagerButton\":false}}");
+        var storage = new JsonSettingsStorage(path);
+        var controller = new SettingsController(storage, new SettingsController.Effects() {
+            @Override public void builtins() { fail("Unexpected builtin refresh"); }
+            @Override public void search() { fail("Unexpected search refresh"); }
+        });
+        assertEquals(SettingsController.Result.SUCCESS, controller.initialize());
+        assertEquals(TooltipPreviewMode.ALWAYS, controller.snapshot().tooltipPreviewMode());
+        for (TooltipPreviewMode mode : List.of(TooltipPreviewMode.SHIFT, TooltipPreviewMode.NEVER, TooltipPreviewMode.ALWAYS)) {
+            var draft = new SettingsDraft(controller.snapshot());
+            draft.tooltipPreviewMode = mode;
+            assertEquals(SettingsController.Result.SUCCESS, controller.save(draft.snapshot()));
+            assertEquals(mode, controller.snapshot().tooltipPreviewMode());
+            assertEquals(mode, storage.read().tooltipPreviewMode());
+            assertEquals(SettingsController.Result.SUCCESS, controller.reload());
+            assertEquals(draft.snapshot(), controller.snapshot());
+            assertFalse(controller.snapshot().showManagerButton());
+        }
+    }
+
     @Test void initializationAcceptsCompleteExistingSettingsWithoutDisplayEffects() {
         var fixture = new Fixture();
         var draft = new SettingsDraft(SettingsSnapshot.DEFAULTS);

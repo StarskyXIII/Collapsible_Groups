@@ -34,7 +34,7 @@ class EditorRuntimeServicesTest {
 			assertSame(runtime, presentation);
 			assertTrue(groups.allGroups().isEmpty());
 			assertTrue(ingredients.allItems().isEmpty());
-			assertNull(presentation.previewTooltip("name", 0, 0, 0, 0, false, List.of()));
+			assertNull(presentation.previewTooltip("name", 0, 0, 0, 0, false, List::of));
 			assertEquals(List.of("allGroups", "allItems", "previewTooltip"), calls);
 		}
 	}
