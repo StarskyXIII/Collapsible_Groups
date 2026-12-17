@@ -5,6 +5,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
@@ -12,6 +13,7 @@ import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.analysis.Analyzer;
 import org.objectweb.asm.tree.analysis.BasicInterpreter;
 import org.objectweb.asm.tree.analysis.BasicValue;
+import org.objectweb.asm.tree.analysis.Frame;
 
 import java.io.IOException;
 import java.util.List;
@@ -106,7 +108,11 @@ class JeiOverlayInputAbiTest {
         String ingredients = "mezz/jei/gui/overlay/ingredients/";
         String rendererName = ingredients + "IngredientListRenderer";
         ClassNode mixin = read(mod, "com/starskyxiii/collapsible_groups/mixin/MixinIngredientListRenderer");
-        AnnotationNode hook = injection(mixin, "cg$drawConnectedBorders");
+        MethodNode borderHook = mixin.methods.stream().filter(method -> method.name.equals("cg$drawConnectedBorders"))
+            .findFirst().orElseThrow();
+        assertTrue((borderHook.access & Opcodes.ACC_STATIC) != 0,
+            "The exit callback must not load local slot 0, which JEI can reuse");
+        AnnotationNode hook = injection(mixin, borderHook.name);
         assertEquals("RETURN", injectionPoint(hook));
         assertEquals(1, value(hook, "require"));
         List<?> selectors = (List<?>) value(hook, "method");
@@ -117,23 +123,55 @@ class JeiOverlayInputAbiTest {
         assertEquals(1, targets.size());
         MethodNode target = targets.getFirst();
 
+        Type graphics = Type.getArgumentTypes(target.desc)[0];
+        assertEquals(Type.getMethodDescriptor(Type.VOID_TYPE, graphics,
+            Type.getObjectType("org/spongepowered/asm/mixin/injection/callback/CallbackInfo")), borderHook.desc);
+        var frames = analyze(renderer, target);
+        int returns = 0;
+        for (int i = 0; i < target.instructions.size(); i++) {
+            if (target.instructions.get(i).getOpcode() == Opcodes.RETURN) {
+                assertNotNull(frames[i], "The render exit must be reachable");
+                assertEquals(new BasicValue(graphics), frames[i].getLocal(1),
+                    "The static exit callback still needs GuiGraphics in the original argument slot");
+                returns++;
+            }
+        }
+        assertTrue(returns > 0, "The required exit callback must have a return to inject at");
+
         ClassNode grid = read(jei, ingredients + "IngredientGrid");
         MethodNode draw = grid.methods.stream().filter(method -> method.name.equals("draw")).findFirst().orElseThrow();
-        String enable = loader.equals("fabric") ? "method_44379" : "enableScissor";
-        String disable = loader.equals("fabric") ? "method_44380" : "disableScissor";
-        var scissorCalls = calls(draw)
-            .filter(call -> List.of(enable, "drawContents", disable).contains(call.name))
-            .map(call -> call.name).toList();
-        assertEquals(List.of(enable, "drawContents", disable), scissorCalls.stream().limit(3).toList(),
-            "The scrolling grid must draw its contents while the viewport scissor is active");
         MethodNode contents = grid.methods.stream().filter(method -> method.name.equals("drawContents"))
             .findFirst().orElseThrow();
+        String enable = loader.equals("fabric") ? "method_44379" : "enableScissor";
+        String disable = loader.equals("fabric") ? "method_44380" : "disableScissor";
+        String graphicsOwner = graphics.getInternalName();
+
+        // The clipped branch calls drawContents inside the scissor's try/finally block.
+        // The unclipped branch can appear before or after that block.
+        var contentsCalls = calls(draw).filter(call -> call.owner.equals(grid.name)
+            && call.name.equals(contents.name) && call.desc.equals(contents.desc)).toList();
+        long clippedCalls = draw.tryCatchBlocks.stream()
+            .filter(block -> block.type == null)
+            .filter(block -> previousOpcode(block.start) instanceof MethodInsnNode call
+                && call.owner.equals(graphicsOwner) && call.name.equals(enable) && call.desc.equals("(IIII)V"))
+            .filter(block -> calls(draw).anyMatch(call -> draw.instructions.indexOf(call) >= draw.instructions.indexOf(block.handler)
+                && call.owner.equals(graphicsOwner) && call.name.equals(disable) && call.desc.equals("()V")))
+            .flatMap(block -> contentsCalls.stream().filter(call -> {
+                int index = draw.instructions.indexOf(call);
+                return index >= draw.instructions.indexOf(block.start) && index < draw.instructions.indexOf(block.end);
+            }))
+            .distinct().count();
+        assertEquals(1, clippedCalls, "The scrolling grid must draw its contents with the viewport scissor active");
         assertEquals(1, calls(contents).filter(call -> call.owner.equals(rendererName)
             && call.name.equals(target.name) && call.desc.equals(target.desc)).count());
-        MethodNode borderHook = mixin.methods.stream().filter(method -> method.name.equals("cg$drawConnectedBorders"))
-            .findFirst().orElseThrow();
         assertEquals(1, calls(borderHook).filter(call -> call.owner.endsWith("/GroupBorderRenderer")
             && call.name.equals("renderAndClear")).count());
+    }
+
+    private static AbstractInsnNode previousOpcode(AbstractInsnNode node) {
+        var previous = node.getPrevious();
+        while (previous != null && previous.getOpcode() < 0) previous = previous.getPrevious();
+        return previous;
     }
 
     private static Stream<MethodInsnNode> calls(MethodNode method) {
@@ -152,6 +190,13 @@ class JeiOverlayInputAbiTest {
     }
 
     private static void assertReceiver(ClassNode owner, MethodNode method, int instruction) throws Exception {
+        var frame = analyze(owner, method)[instruction];
+        assertNotNull(frame, "Injection must target reachable bytecode");
+        assertEquals(new BasicValue(Type.getObjectType(owner.name)), frame.getLocal(0),
+            owner.name + "." + method.name + ": instance callback requires this in local slot 0");
+    }
+
+    private static Frame<BasicValue>[] analyze(ClassNode owner, MethodNode method) throws Exception {
         // Preserve exact reference types without loading Minecraft or JEI classes into the test JVM.
         var interpreter = new BasicInterpreter(Opcodes.ASM9) {
             @Override public BasicValue newValue(Type type) {
@@ -161,10 +206,7 @@ class JeiOverlayInputAbiTest {
                 return super.newValue(type);
             }
         };
-        var frames = new Analyzer<BasicValue>(interpreter).analyze(owner.name, method);
-        assertNotNull(frames[instruction], "Injection must target reachable bytecode");
-        assertEquals(new BasicValue(Type.getObjectType(owner.name)), frames[instruction].getLocal(0),
-            owner.name + "." + method.name + ": instance callback requires this in local slot 0");
+        return new Analyzer<BasicValue>(interpreter).analyze(owner.name, method);
     }
 
     @ParameterizedTest

@@ -41,8 +41,9 @@ public abstract class MixinIngredientListRenderer {
 	}
 
 	// The grid's smooth-scroll scissor is still active when the slot renderer returns.
+	// Some JEI builds reuse local slot 0 for an iterator before returning.
 	@Inject(method = "render", at = @At("RETURN"), require = 1)
-	private void cg$drawConnectedBorders(GuiGraphics guiGraphics, CallbackInfo ci) {
+	private static void cg$drawConnectedBorders(GuiGraphics guiGraphics, CallbackInfo ci) {
 		GroupBorderRenderer.renderAndClear(guiGraphics);
 	}
 }
