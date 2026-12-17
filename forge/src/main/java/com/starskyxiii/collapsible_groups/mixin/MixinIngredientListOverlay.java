@@ -44,7 +44,7 @@ public abstract class MixinIngredientListOverlay {
 	)
 	private void cg$drawBackgroundPhase(GuiGraphics graphics, CallbackInfo ci) {
 		if (!ViewerLifecycleCoordinator.isJeiSelected() || this.cg$controller == null) return;
-		this.cg$controller.drawBackgroundPhase(graphics);
+		this.cg$controller.drawBackgroundPhase();
 	}
 
 	@Inject(

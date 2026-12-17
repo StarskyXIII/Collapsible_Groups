@@ -2,7 +2,6 @@ package com.starskyxiii.collapsible_groups.compat.jei.runtime;
 
 import com.starskyxiii.collapsible_groups.compat.jei.JeiViewerAdapter;
 import com.starskyxiii.collapsible_groups.compat.jei.manager.GroupsButtonController;
-import com.starskyxiii.collapsible_groups.compat.jei.ui.GroupBorderRenderer;
 import com.starskyxiii.collapsible_groups.viewer.ViewerOverlayHook;
 import mezz.jei.common.util.ImmutableRect2i;
 import mezz.jei.gui.elements.IconButton;
@@ -30,14 +29,12 @@ public final class JeiIngredientListOverlayController {
 		this.configuredVisible = configuredVisible;
 	}
 
-	public void drawBackgroundPhase(GuiGraphics graphics) {
-		GroupBorderRenderer.clear();
+	public void drawBackgroundPhase() {
 		if (!searchDisplayed.getAsBoolean()) return;
 		syncBoundsToConfigButton(shouldShowGroupsButton());
 	}
 
 	public void drawForegroundPhase(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-		GroupBorderRenderer.renderAndClear(graphics);
 		if (shouldShowGroupsButton()) groupsButton.draw(graphics, mouseX, mouseY, partialTicks);
 	}
 

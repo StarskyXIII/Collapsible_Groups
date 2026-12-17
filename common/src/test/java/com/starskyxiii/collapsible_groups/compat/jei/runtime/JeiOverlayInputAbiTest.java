@@ -15,6 +15,9 @@ import org.objectweb.asm.tree.analysis.BasicValue;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import java.util.zip.ZipFile;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -62,29 +65,90 @@ class JeiOverlayInputAbiTest {
     void packagedSourceChangeHookKeepsAValidReceiverInReleasedJei(String loader) throws Exception {
         ClassNode mixin = read(System.getProperty("jeiAbi." + loader + ".mod"),
             "com/starskyxiii/collapsible_groups/mixin/MixinIngredientFilter");
-        AnnotationNode hook = mixin.methods.stream()
-            .filter(method -> method.name.equals("cg$onSourceChanged"))
-            .flatMap(method -> method.visibleAnnotations.stream())
-            .filter(annotation -> annotation.desc.equals("Lorg/spongepowered/asm/mixin/injection/Inject;"))
-            .findFirst().orElseThrow();
+        AnnotationNode hook = injection(mixin, "cg$onSourceChanged");
         List<?> selectors = (List<?>) value(hook, "method");
-        String at = (String) value((AnnotationNode) ((List<?>) value(hook, "at")).get(0), "value");
+        assertEquals("HEAD", injectionPoint(hook));
+        var callbacks = Map.of(
+            "addIngredient", "(Lmezz/jei/gui/ingredients/IListElementInfo;)V",
+            "onIngredientsAdded", "(Lmezz/jei/api/ingredients/IIngredientHelper;Ljava/util/Collection;)V",
+            "onIngredientsUpdated", "(Lmezz/jei/api/ingredients/IIngredientHelper;Ljava/util/Collection;)V",
+            "onIngredientsRemoved", "(Lmezz/jei/api/ingredients/IIngredientHelper;Ljava/util/Collection;)V",
+            "onIngredientVisibilityChanged", "(Lmezz/jei/api/ingredients/ITypedIngredient;Z)V",
+            "onIngredientsVisibilityChanged", "(Ljava/util/Collection;Z)V",
+            "updateHidden", "()V",
+            "markSortIndexesDirty", "()V",
+            "rebuildItemFilter", "()V"
+        );
         ClassNode filter = read(System.getProperty("jeiAbi." + loader + ".jei"),
             "mezz/jei/gui/ingredients/IngredientFilter");
-        int matches = 0;
-        for (MethodNode method : filter.methods) {
-            if (!selectors.contains(method.name) && !selectors.contains(method.name + method.desc)) continue;
-            int site = -1;
-            for (int i = 0; i < method.instructions.size(); i++) {
-                int opcode = method.instructions.get(i).getOpcode();
-                if (at.equals("HEAD") && opcode >= 0) { site = i; break; }
-                if (at.equals("TAIL") && opcode == Opcodes.RETURN) site = i;
-            }
-            assertTrue(site >= 0, method.name + " @" + at);
-            assertReceiver(filter, method, site);
-            matches++;
+        assertEquals(callbacks.size(), selectors.size());
+        for (var callback : callbacks.entrySet()) {
+            String name = callback.getKey();
+            String descriptor = callback.getValue();
+            var resolved = filter.methods.stream()
+                .filter(method -> method.name.equals(name))
+                .filter(method -> selectors.contains(method.name) || selectors.contains(method.name + method.desc))
+                .toList();
+            assertEquals(1, resolved.size(), loader + " JEI must have one target for " + name);
+            MethodNode method = resolved.getFirst();
+            assertEquals(descriptor, method.desc, name);
+            int head = 0;
+            while (method.instructions.get(head).getOpcode() < 0) head++;
+            assertReceiver(filter, method, head);
         }
-        assertTrue(matches > 0, "Source change callbacks must exist in the released artifact");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"fabric", "forge", "neoforge"})
+    void packagedConnectedBorderHookRunsInsideJeiGridScissor(String loader) throws Exception {
+        String mod = System.getProperty("jeiAbi." + loader + ".mod");
+        String jei = System.getProperty("jeiAbi." + loader + ".jei");
+        String ingredients = "mezz/jei/gui/overlay/ingredients/";
+        String rendererName = ingredients + "IngredientListRenderer";
+        ClassNode mixin = read(mod, "com/starskyxiii/collapsible_groups/mixin/MixinIngredientListRenderer");
+        AnnotationNode hook = injection(mixin, "cg$drawConnectedBorders");
+        assertEquals("RETURN", injectionPoint(hook));
+        assertEquals(1, value(hook, "require"));
+        List<?> selectors = (List<?>) value(hook, "method");
+        ClassNode renderer = read(jei, rendererName);
+        var targets = renderer.methods.stream()
+            .filter(method -> selectors.contains(method.name) || selectors.contains(method.name + method.desc))
+            .toList();
+        assertEquals(1, targets.size());
+        MethodNode target = targets.getFirst();
+
+        ClassNode grid = read(jei, ingredients + "IngredientGrid");
+        MethodNode draw = grid.methods.stream().filter(method -> method.name.equals("draw")).findFirst().orElseThrow();
+        String enable = loader.equals("fabric") ? "method_44379" : "enableScissor";
+        String disable = loader.equals("fabric") ? "method_44380" : "disableScissor";
+        var scissorCalls = calls(draw)
+            .filter(call -> List.of(enable, "drawContents", disable).contains(call.name))
+            .map(call -> call.name).toList();
+        assertEquals(List.of(enable, "drawContents", disable), scissorCalls.stream().limit(3).toList(),
+            "The scrolling grid must draw its contents while the viewport scissor is active");
+        MethodNode contents = grid.methods.stream().filter(method -> method.name.equals("drawContents"))
+            .findFirst().orElseThrow();
+        assertEquals(1, calls(contents).filter(call -> call.owner.equals(rendererName)
+            && call.name.equals(target.name) && call.desc.equals(target.desc)).count());
+        MethodNode borderHook = mixin.methods.stream().filter(method -> method.name.equals("cg$drawConnectedBorders"))
+            .findFirst().orElseThrow();
+        assertEquals(1, calls(borderHook).filter(call -> call.owner.endsWith("/GroupBorderRenderer")
+            && call.name.equals("renderAndClear")).count());
+    }
+
+    private static Stream<MethodInsnNode> calls(MethodNode method) {
+        return StreamSupport.stream(method.instructions.spliterator(), false)
+            .filter(MethodInsnNode.class::isInstance).map(MethodInsnNode.class::cast);
+    }
+
+    private static AnnotationNode injection(ClassNode mixin, String name) {
+        return mixin.methods.stream().filter(method -> method.name.equals(name))
+            .flatMap(method -> method.visibleAnnotations.stream())
+            .filter(annotation -> annotation.desc.endsWith("/Inject;")).findFirst().orElseThrow();
+    }
+
+    private static String injectionPoint(AnnotationNode hook) {
+        return (String) value((AnnotationNode) ((List<?>) value(hook, "at")).getFirst(), "value");
     }
 
     private static void assertReceiver(ClassNode owner, MethodNode method, int instruction) throws Exception {
@@ -111,11 +175,9 @@ class JeiOverlayInputAbiTest {
         ClassNode overlay = read(System.getProperty("jeiAbi." + loader + ".jei"),
             "mezz/jei/gui/overlay/IngredientListOverlay");
         for (String name : List.of("cg$drawForegroundPhase", "cg$drawTooltips")) {
-            AnnotationNode hook = mixin.methods.stream().filter(method -> method.name.equals(name))
-                .flatMap(method -> method.visibleAnnotations.stream())
-                .filter(annotation -> annotation.desc.endsWith("/Inject;")).findFirst().orElseThrow();
+            AnnotationNode hook = injection(mixin, name);
             List<?> selectors = (List<?>) value(hook, "method");
-            String at = (String) value((AnnotationNode) ((List<?>) value(hook, "at")).get(0), "value");
+            String at = injectionPoint(hook);
             MethodNode target = overlay.methods.stream()
                 .filter(method -> selectors.contains(method.name) || selectors.contains(method.name + method.desc))
                 .findFirst().orElseThrow();

@@ -15,8 +15,10 @@ import mezz.jei.api.ingredients.IIngredientHelper;
 import mezz.jei.api.ingredients.IIngredientRenderer;
 import mezz.jei.api.ingredients.IIngredientType;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.TooltipFlag;
 
 import java.util.ArrayList;
@@ -35,6 +37,8 @@ final class EditorGenericIngredientHelper {
 		var runtime = JeiRuntimeHolder.get();
 		if (runtime == null || refs.isEmpty()) return List.of();
 		var manager = runtime.getIngredientManager();
+		Minecraft minecraft = Minecraft.getInstance();
+		Item.TooltipContext tooltipContext = Item.TooltipContext.of(minecraft.level);
 		List<EditorGenericIngredientView> result = new ArrayList<>(refs.size());
 		for (GenericIngredientRef ref : refs) {
 			IIngredientType<Object> type = ref.type();
@@ -49,7 +53,8 @@ final class EditorGenericIngredientHelper {
 				? resourceLocation.toString()
 				: uid.valueId();
 			String identityValueId = uid.valueId();
-			List<Component> tooltipLines = renderer.getTooltip(ref.ingredient(), TooltipFlag.Default.NORMAL);
+			List<Component> tooltipLines = renderer.getTooltip(ref.ingredient(),
+				tooltipContext, minecraft.player, TooltipFlag.NORMAL);
 			Component displayName = tooltipLines.isEmpty() ? Component.literal(resourceId) : tooltipLines.get(0);
 			Set<String> tagIds = helper.getTagStream(ref.ingredient())
 				.map(Object::toString)

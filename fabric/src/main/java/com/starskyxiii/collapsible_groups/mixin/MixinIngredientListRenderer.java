@@ -1,6 +1,7 @@
 package com.starskyxiii.collapsible_groups.mixin;
 
 import com.starskyxiii.collapsible_groups.compat.jei.element.PreRenderIngredientGridElement;
+import com.starskyxiii.collapsible_groups.compat.jei.ui.GroupBorderRenderer;
 import mezz.jei.gui.overlay.ingredients.IngredientListRenderer;
 import mezz.jei.gui.overlay.ingredients.IngredientListSlot;
 import net.minecraft.client.gui.GuiGraphics;
@@ -28,6 +29,7 @@ public abstract class MixinIngredientListRenderer {
 		require = 1
 	)
 	private void cg$drawPreRenderBackgrounds(GuiGraphics guiGraphics, CallbackInfo ci) {
+		GroupBorderRenderer.clear();
 		for (IngredientListSlot slot : this.slots) {
 			slot.getOptionalElement().ifPresent(element -> {
 				if (element instanceof PreRenderIngredientGridElement preRenderElement) {
@@ -36,5 +38,11 @@ public abstract class MixinIngredientListRenderer {
 				}
 			});
 		}
+	}
+
+	// The grid's smooth-scroll scissor is still active when the slot renderer returns.
+	@Inject(method = "render", at = @At("RETURN"), require = 1)
+	private void cg$drawConnectedBorders(GuiGraphics guiGraphics, CallbackInfo ci) {
+		GroupBorderRenderer.renderAndClear(guiGraphics);
 	}
 }
