@@ -16,8 +16,9 @@ public final class EmiProjectionController {
 	) {
 		String text = searchPanel ? dev.emi.emi.api.EmiApi.getSearchText() : "";
 		EmiViewerAdapter.ProjectionCacheKey currentReadiness = EmiViewerAdapter.instance().projectionCacheKey();
-		return cache.project(original, searchPanel, text, currentReadiness,
-			() -> EmiViewerAdapter.instance().projectIndex(original, searchPanel));
+		boolean groupsOnly = searchPanel && EmiIndexSearch.INSTANCE.groupsOnly(text);
+		return cache.project(original, searchPanel, text, groupsOnly, currentReadiness,
+			() -> EmiViewerAdapter.instance().projectIndex(original, searchPanel, text, groupsOnly));
 	}
 
 	static boolean shouldMemoize(EmiViewerAdapter.ProjectionCacheKey key) {
@@ -34,18 +35,19 @@ public final class EmiProjectionController {
 		private int originalSize;
 		private int fingerprint;
 		private boolean search;
+		private boolean groupsOnly;
 		private String searchText = "";
 		private EmiViewerAdapter.ProjectionCacheKey readinessKey;
 		private long cachedRevision = -1;
 		private List<? extends EmiIngredient> projected;
 
 		synchronized List<? extends EmiIngredient> project(List<? extends EmiIngredient> original,
-			boolean searchPanel, String text, EmiViewerAdapter.ProjectionCacheKey currentReadiness,
+			boolean searchPanel, String text, boolean groupsOnly, EmiViewerAdapter.ProjectionCacheKey currentReadiness,
 			Supplier<List<? extends EmiIngredient>> projector) {
 			long currentRevision = revision;
 			int currentFingerprint = fingerprint(original);
 			if (cachedRevision == currentRevision && originalIdentity == original && originalSize == original.size()
-				&& fingerprint == currentFingerprint && search == searchPanel
+				&& fingerprint == currentFingerprint && search == searchPanel && this.groupsOnly == groupsOnly
 				&& searchText.equals(text) && currentReadiness.equals(readinessKey)
 				&& projected != null) return projected;
 			List<? extends EmiIngredient> result = projector.get();
@@ -53,6 +55,7 @@ public final class EmiProjectionController {
 			originalSize = original.size();
 			fingerprint = currentFingerprint;
 			search = searchPanel;
+			this.groupsOnly = groupsOnly;
 			searchText = text;
 			readinessKey = currentReadiness;
 			cachedRevision = currentRevision;

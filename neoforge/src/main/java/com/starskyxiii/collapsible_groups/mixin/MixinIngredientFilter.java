@@ -77,6 +77,11 @@ public abstract class MixinIngredientFilter {
 		if (this.cg$controller != null) this.cg$controller.sourceChanged();
 	}
 
+	@Inject(method = "invalidateCache", at = @At("HEAD"), require = 1)
+	private void cg$onCacheInvalidated(CallbackInfo ci) {
+		if (this.cg$controller != null) this.cg$controller.searchChanged();
+	}
+
 	@Inject(method = "getElements()Ljava/util/List;", at = @At("HEAD"), cancellable = true, require = 1)
 	private void cg$onGetElements(CallbackInfoReturnable<List<IElement<?>>> cir) {
 		if (!ViewerLifecycleCoordinator.isJeiSelected() || this.cg$controller == null) return;

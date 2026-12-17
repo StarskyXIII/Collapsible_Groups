@@ -20,7 +20,8 @@ public class CollapsibleGroupsMixinPlugin implements IMixinConfigPlugin {
 	);
 	private static final Set<String> EMI_INTERNAL_MIXINS = Set.of(
 		"com.starskyxiii.collapsible_groups.mixin.MixinEmiScreenSpace",
-		"com.starskyxiii.collapsible_groups.mixin.MixinEmiScreenManager"
+		"com.starskyxiii.collapsible_groups.mixin.MixinEmiScreenManager",
+		"com.starskyxiii.collapsible_groups.mixin.MixinEmiSearch"
 	);
 	@Override
 	public void onLoad(String mixinPackage) {

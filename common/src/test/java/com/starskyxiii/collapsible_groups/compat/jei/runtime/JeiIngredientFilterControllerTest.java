@@ -239,6 +239,33 @@ class JeiIngredientFilterControllerTest {
 		}
 	}
 
+	@Test
+	void groupsOnlySearchUsesTheNativeQueryAndPreservesTheEmptyProjection() {
+		try (var fixture = new FilterFixture(true)) {
+			var normal = fixture.controller.getElements();
+			assertEquals(2, normal.size());
+			var cachedHeader = normal.getFirst();
+			fixture.nativeQueries.clear();
+
+			assertEquals(1, fixture.search("@GrOuP").size());
+			assertTrue(fixture.nativeQueries.isEmpty(), "Token-only search must reuse the empty-query source");
+			assertEquals(1, fixture.search("STone @collapsible_groups").size());
+			assertEquals(List.of("stone"), fixture.nativeQueries);
+			assertTrue(JeiViewerAdapter.instance().searchState().snapshot().groupsOnly());
+
+			GroupExpandState.load(Set.of(fixture.group.id()));
+			invokeController(fixture.controller, "toggleAndRebuildDisplay");
+			assertEquals(3, fixture.controller.getElements().size());
+			assertInstanceOf(GroupChildElement.class, fixture.controller.getElements().getLast());
+
+			assertEquals(4, fixture.search("stone").size(), "Normal search restores the standalone entry");
+			var cleared = fixture.search("");
+			assertEquals(4, cleared.size());
+			assertSame(cachedHeader, cleared.getFirst());
+			org.junit.jupiter.api.Assertions.assertFalse(JeiViewerAdapter.instance().searchState().snapshot().groupsOnly());
+		}
+	}
+
 	private static void invokeController(JeiIngredientFilterController controller, String name) {
 		try {
 			var method = JeiIngredientFilterController.class.getDeclaredMethod(name);
@@ -262,7 +289,13 @@ class JeiIngredientFilterControllerTest {
 		private final AtomicReference<List<ViewerIngredient<ITypedIngredient<?>>>> visible;
 		private final JeiIngredientFilterController controller;
 
+		private final List<String> nativeQueries = new java.util.ArrayList<>();
+
 		private FilterFixture() {
+			this(false);
+		}
+
+		private FilterFixture(boolean includeStandalone) {
 			SharedConstants.tryDetectVersion();
 			Bootstrap.bootStrap();
 			manager = (IIngredientManager) Proxy.newProxyInstance(
@@ -272,7 +305,7 @@ class JeiIngredientFilterControllerTest {
 					}
 					throw new AssertionError(method);
 				});
-			entries = List.of(Items.STONE, Items.DIRT).stream()
+			entries = (includeStandalone ? List.of(Items.STONE, Items.DIRT, Items.APPLE) : List.of(Items.STONE, Items.DIRT)).stream()
 				.map(item -> {
 					var stack = item.getDefaultInstance();
 					var view = new ItemStackIngredientView(stack);
@@ -296,6 +329,7 @@ class JeiIngredientFilterControllerTest {
 			visible = new AtomicReference<>(entries);
 			controller = new JeiIngredientFilterController(query::get, text -> {
 				sourceReads.incrementAndGet();
+				nativeQueries.add(text);
 				return visible.get().stream().map(ViewerIngredient::entry);
 			}, () -> {}, manager, cache::get, cache::set, hooks);
 			index.reset();
@@ -309,7 +343,7 @@ class JeiIngredientFilterControllerTest {
 		private void publish(List<GroupDefinition> groups, List<ViewerIngredient<ITypedIngredient<?>>> visibleEntries) {
 			var universe = new ViewerIngredientUniverse<>(visibleEntries);
 			var context = new JeiViewerAdapter.ProjectionContext(manager, universe,
-				Map.of(entries.get(0).entry(), entries.get(0), entries.get(1).entry(), entries.get(1)), List.of());
+				entries.stream().collect(java.util.stream.Collectors.toMap(ViewerIngredient::entry, entry -> entry)), List.of());
 			index.publishGeneration(new JeiViewerGroupIndex.Generation(
 				GroupProjectionEngine.buildCandidateIndex(universe, groups),
 				Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), context));
@@ -317,6 +351,7 @@ class JeiIngredientFilterControllerTest {
 
 		private List<IElement<?>> search(String text) {
 			query.set(text);
+			controller.searchChanged();
 			cache.set(null);
 			return controller.getElements();
 		}

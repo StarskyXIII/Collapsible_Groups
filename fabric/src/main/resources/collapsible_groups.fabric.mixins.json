@@ -12,7 +12,8 @@
     "MixinIngredientListRenderer",
     "MixinIngredientListOverlay",
     "MixinEmiScreenSpace",
-    "MixinEmiScreenManager"
+    "MixinEmiScreenManager",
+    "MixinEmiSearch"
   ],
   "server": [],
   "injectors": {

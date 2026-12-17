@@ -85,6 +85,8 @@ public final class GroupProjectionEngine {
 
 		List<ViewerProjection.Entry<E>> projected = new ArrayList<>();
 		Set<String> emittedHeaders = new HashSet<>();
+		boolean groupsOnly = search.groupsOnly();
+		int minimumChildren = groupsOnly ? 1 : 2;
 		for (ViewerIngredient<E> ingredient : search.filteredResults()) {
 			GroupDefinition owner = owners.get(ingredient.identity());
 			if (owner != null) {
@@ -92,7 +94,7 @@ public final class GroupProjectionEngine {
 				List<ViewerIngredient<E>> fluidChildren = fluids.getOrDefault(owner.id(), List.of());
 				List<ViewerIngredient<E>> genericChildren = generic.getOrDefault(owner.id(), List.of());
 				int childCount = itemChildren.size() + fluidChildren.size() + genericChildren.size();
-				if (childCount >= 2) {
+				if (childCount >= minimumChildren) {
 					if (shouldUngroupForSearch(search, childCount)) {
 						projected.add(new ViewerProjection.IngredientEntry<>(ingredient));
 						continue;
@@ -116,7 +118,7 @@ public final class GroupProjectionEngine {
 					continue;
 				}
 			}
-			projected.add(new ViewerProjection.IngredientEntry<>(ingredient));
+			if (!groupsOnly) projected.add(new ViewerProjection.IngredientEntry<>(ingredient));
 		}
 
 		return new ViewerProjection<>(projected, ownership);
@@ -181,7 +183,8 @@ public final class GroupProjectionEngine {
 	}
 
 	private static boolean shouldUngroupForSearch(ViewerSearchSnapshot<?> search, int childCount) {
-		return search.ungroupSmallGroups()
+		return !search.groupsOnly()
+			&& search.ungroupSmallGroups()
 			&& search.searchActive()
 			&& search.ungroupThreshold() > 0
 			&& childCount >= 2
