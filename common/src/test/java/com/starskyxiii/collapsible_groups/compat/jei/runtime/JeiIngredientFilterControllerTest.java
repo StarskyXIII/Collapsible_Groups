@@ -27,6 +27,7 @@ import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,6 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
@@ -180,8 +182,8 @@ class JeiIngredientFilterControllerTest {
 			var header = fixture.controller.getElements().get(0);
 			var search = JeiViewerAdapter.instance().searchState();
 			var emptySearch = search.snapshot();
-			assertNotSame(header, fixture.search("test").get(0));
-			assertEquals("test", search.snapshot().searchText());
+			assertNotSame(header, fixture.search("minecraft").get(0));
+			assertEquals("minecraft", search.snapshot().searchText());
 			GroupExpandState.load(Set.of(fixture.group.id()));
 			invokeController(fixture.controller, "toggleAndRebuildDisplay");
 			assertEquals(3, fixture.controller.getElements().size());
@@ -191,6 +193,39 @@ class JeiIngredientFilterControllerTest {
 			assertSame(header, cleared.get(0));
 			assertEquals(3, cleared.size());
 			assertInstanceOf(GroupChildElement.class, cleared.get(1));
+		}
+	}
+
+	@Test
+	void groupsOnlySearchStripsBeforeFilteringAndPreservesTheNormalEmptyProjection() {
+		try (var fixture = new FilterFixture(true)) {
+			var normal = fixture.controller.getElements();
+			assertEquals(2, normal.size());
+			var loose = normal.get(1).getTypedIngredient();
+			var searchState = JeiViewerAdapter.instance().searchState();
+			var normalSearch = searchState.snapshot();
+
+			fixture.nativeQueries.clear();
+			var groups = fixture.search("@GROUP");
+			assertEquals(1, groups.size());
+			assertInstanceOf(GroupHeaderElement.class, groups.get(0));
+			assertTrue(fixture.nativeQueries.isEmpty());
+			assertTrue(searchState.snapshot().groupsOnly());
+			assertSame(normalSearch.filteredResults(), searchState.snapshot().filteredResults());
+
+			GroupExpandState.load(Set.of(fixture.group.id()));
+			var combined = fixture.search(" @collapsible  STONE ");
+			assertEquals(List.of("stone"), fixture.nativeQueries);
+			assertEquals(2, combined.size());
+			assertInstanceOf(GroupHeaderElement.class, combined.get(0));
+			assertSame(fixture.entries.get(0).entry(), combined.get(1).getTypedIngredient());
+
+			var restored = fixture.search("");
+			assertEquals(4, restored.size());
+			assertSame(normal.get(0), restored.get(0));
+			assertSame(loose, restored.get(3).getTypedIngredient());
+			assertSame(normalSearch, searchState.snapshot());
+			assertFalse(searchState.snapshot().groupsOnly());
 		}
 	}
 
@@ -262,10 +297,15 @@ class JeiIngredientFilterControllerTest {
 		private final AtomicInteger beforeIndexCalls = new AtomicInteger();
 		private final IIngredientManager manager;
 		private final List<ViewerIngredient<ITypedIngredient<?>>> entries;
+		private final List<String> nativeQueries = new ArrayList<>();
 		private final AtomicReference<List<ViewerIngredient<ITypedIngredient<?>>>> visible;
 		private final JeiIngredientFilterController controller;
 
 		private FilterFixture() {
+			this(false);
+		}
+
+		private FilterFixture(boolean includeUngrouped) {
 			SharedConstants.tryDetectVersion();
 			Bootstrap.bootStrap();
 			manager = (IIngredientManager) Proxy.newProxyInstance(
@@ -275,7 +315,8 @@ class JeiIngredientFilterControllerTest {
 					}
 					throw new AssertionError(method);
 				});
-			entries = List.of(Items.STONE, Items.DIRT).stream()
+			entries = (includeUngrouped ? List.of(Items.STONE, Items.DIRT, Items.SAND)
+				: List.of(Items.STONE, Items.DIRT)).stream()
 				.map(item -> {
 					var stack = item.getDefaultInstance();
 					var view = new ItemStackIngredientView(stack);
@@ -299,7 +340,10 @@ class JeiIngredientFilterControllerTest {
 			visible = new AtomicReference<>(entries);
 			controller = new JeiIngredientFilterController(query::get, text -> {
 				sourceReads.incrementAndGet();
-				return visible.get().stream().map(ViewerIngredient::entry);
+				nativeQueries.add(text);
+				return visible.get().stream()
+					.filter(entry -> entry.identity().valueId().contains(text))
+					.map(ViewerIngredient::entry);
 			}, () -> {}, manager, cache::get, cache::set, hooks);
 			index.reset();
 			GroupRepositoryTestAccess.replace(List.of(group));
@@ -312,7 +356,8 @@ class JeiIngredientFilterControllerTest {
 		private void publish(List<GroupDefinition> groups, List<ViewerIngredient<ITypedIngredient<?>>> visibleEntries) {
 			var universe = new ViewerIngredientUniverse<>(visibleEntries);
 			var context = new JeiViewerAdapter.ProjectionContext(manager, universe,
-				Map.of(entries.get(0).entry(), entries.get(0), entries.get(1).entry(), entries.get(1)), List.of());
+				visibleEntries.stream().collect(java.util.stream.Collectors.toMap(ViewerIngredient::entry,
+					java.util.function.Function.identity())), List.of());
 			index.publishGeneration(new JeiViewerGroupIndex.Generation(
 				GroupProjectionEngine.buildCandidateIndex(universe, groups),
 				Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), context));
@@ -320,6 +365,7 @@ class JeiIngredientFilterControllerTest {
 
 		private List<IElement<?>> search(String text) {
 			query.set(text);
+			controller.searchTextChanged();
 			cache.set(null);
 			return controller.getElements();
 		}

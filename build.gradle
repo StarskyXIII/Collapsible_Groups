@@ -9,7 +9,7 @@ plugins {
 tasks.register('verifyEmiMixinParity') {
     description = 'Verify Fabric and Forge EMI mixins remain byte-identical'
     group = 'verification'
-    def names = ['MixinEmiScreenManager.java', 'MixinEmiScreenSpace.java']
+    def names = ['MixinEmiScreenManager.java', 'MixinEmiScreenSpace.java', 'MixinEmiSearch.java']
     def fabricDir = file('fabric/src/main/java/com/starskyxiii/collapsible_groups/mixin')
     def forgeDir = file('forge/src/main/java/com/starskyxiii/collapsible_groups/mixin')
     inputs.files(names.collectMany { [new File(fabricDir, it), new File(forgeDir, it)] })

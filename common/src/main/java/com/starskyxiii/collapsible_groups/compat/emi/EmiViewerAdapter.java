@@ -14,6 +14,7 @@ import com.starskyxiii.collapsible_groups.persistence.GroupExpandState;
 import com.starskyxiii.collapsible_groups.platform.Services;
 import com.starskyxiii.collapsible_groups.viewer.GroupCandidateIndex;
 import com.starskyxiii.collapsible_groups.viewer.GroupProjectionEngine;
+import com.starskyxiii.collapsible_groups.viewer.GroupsOnlyQuery;
 import com.starskyxiii.collapsible_groups.viewer.ViewerAdapter;
 import com.starskyxiii.collapsible_groups.viewer.ViewerBookmarkPolicy;
 import com.starskyxiii.collapsible_groups.viewer.ViewerBootstrapContext;
@@ -35,6 +36,7 @@ import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.serializer.EmiIngredientSerializer;
+import dev.emi.emi.config.SidebarType;
 import dev.emi.emi.runtime.EmiReloadManager;
 import dev.emi.emi.registry.EmiStackList;
 import dev.emi.emi.screen.EmiScreenManager;
@@ -67,6 +69,7 @@ public final class EmiViewerAdapter implements ViewerAdapter<EmiIngredient, Clie
 	private final EmiBootstrapGate bootstrapGate = new EmiBootstrapGate();
 	private final BootstrapContext bootstrapContext = new BootstrapContext();
 	private final SearchState searchState = new SearchState();
+	private final GroupsOnlyQuery.Cache searchQuery = new GroupsOnlyQuery.Cache();
 	private final ViewerPresentation<EmiIngredient, ClientTooltipComponent> presentation = new Presentation();
 	private final EmiViewerGroupIndex groupIndex = new EmiViewerGroupIndex(this::runtimeCurrent);
 	private final EditorRuntimeAccess editorRuntimeAccess = new EmiEditorRuntimeAccess(this, groupIndex);
@@ -132,26 +135,44 @@ public final class EmiViewerAdapter implements ViewerAdapter<EmiIngredient, Clie
 		searchState.publishCurrent();
 	}
 
+	/** Called when EMI submits a search, before its worker is created. */
+	public String prepareSearch(String text) {
+		GroupsOnlyQuery previous = searchQuery.current();
+		GroupsOnlyQuery query = searchQuery.update(text);
+		if (!query.groupsOnly() && !previous.groupsOnly()) return text;
+		var panel = EmiScreenManager.getSearchPanel();
+		if (panel == null || panel.getType() != SidebarType.INDEX) return text;
+		if (query != previous) {
+			EmiProjectionController.clearCache();
+			// EMI can reuse the same raw stack list for both empty and modifier-only searches.
+			if (panel.space != null) panel.space.batcher.repopulate();
+		}
+		return query.searchText(text);
+	}
+
 	/** Called only by the INDEX ScreenSpace return hook. */
-	public List<? extends EmiIngredient> projectIndex(List<? extends EmiIngredient> original, boolean searchPanel) {
-		if (!ViewerLifecycleCoordinator.isEmiSelected() || !ensureUniverseReady()) return original;
+	public List<? extends EmiIngredient> projectIndex(List<? extends EmiIngredient> original, boolean searchPanel,
+		String searchText) {
+		if (!ViewerLifecycleCoordinator.isEmiSelected()) return original;
+		boolean groupsOnly = searchPanel && searchQuery.groupsOnly(searchText);
+		List<? extends EmiIngredient> fallback = groupsOnly ? List.of() : original;
+		if (!ensureUniverseReady()) return fallback;
 		var projectable = groupIndex.projectableSnapshot().orElse(null);
         if (projectable == null || projectable.epoch() != bootstrapGate.epoch()
-            || projectable.universe().sourceToken() != bootstrapContext.universe().sourceToken()) return original;
+            || projectable.universe().sourceToken() != bootstrapContext.universe().sourceToken()) return fallback;
         GroupCandidateIndex ownership = projectable.candidates();
 		List<ViewerIngredient<EmiIngredient>> filtered = new ArrayList<>(original.size());
 		for (EmiIngredient ingredient : original) {
 			ViewerIngredient<EmiIngredient> mapped = bootstrapContext.resolve(ingredient);
 			if (mapped == null && ingredient instanceof EmiStack stack) {
 				scheduleUniverseRefresh();
-				return original;
+				return fallback;
 			}
-			if (mapped == null) return original;
+			if (mapped == null) return fallback;
 			filtered.add(mapped);
 		}
-		String searchText = searchPanel ? EmiApi.getSearchText() : "";
 		ViewerSearchSnapshot<EmiIngredient> snapshot = new ViewerSearchSnapshot<>(searchText, filtered,
-			Services.CONFIG.searchUngroupSmallGroups(), Services.CONFIG.searchUngroupThreshold());
+			Services.CONFIG.searchUngroupSmallGroups(), Services.CONFIG.searchUngroupThreshold(), groupsOnly);
 		if (searchPanel) searchState.update(snapshot);
 		List<GroupDefinition> groups = projectable.groups();
 		ViewerProjection<EmiIngredient> projection = GroupProjectionEngine.project(
@@ -215,8 +236,10 @@ public final class EmiViewerAdapter implements ViewerAdapter<EmiIngredient, Clie
 			ViewerIngredient<EmiIngredient> mapped = bootstrapContext.resolve(ingredient);
 			if (mapped != null) filtered.add(mapped);
 		}
-		searchState.update(new ViewerSearchSnapshot<>(EmiApi.getSearchText(), filtered,
-			Services.CONFIG.searchUngroupSmallGroups(), Services.CONFIG.searchUngroupThreshold()));
+		String text = EmiApi.getSearchText();
+		searchState.update(new ViewerSearchSnapshot<>(text, filtered,
+			Services.CONFIG.searchUngroupSmallGroups(), Services.CONFIG.searchUngroupThreshold(),
+			searchQuery.groupsOnly(text)));
 	}
 
 	boolean runtimeCurrent() {
@@ -467,7 +490,8 @@ public final class EmiViewerAdapter implements ViewerAdapter<EmiIngredient, Clie
 		private final CopyOnWriteArrayList<Consumer<ViewerSearchSnapshot<EmiIngredient>>> observers = new CopyOnWriteArrayList<>();
 		private volatile ViewerSearchSnapshot<EmiIngredient> snapshot = new ViewerSearchSnapshot<>("", List.of(), false, 0);
 		void update(ViewerSearchSnapshot<EmiIngredient> next) {
-			if (snapshot.searchText().equals(next.searchText()) && snapshot.filteredResults().equals(next.filteredResults())) return;
+			if (snapshot.groupsOnly() == next.groupsOnly() && snapshot.searchText().equals(next.searchText())
+				&& snapshot.filteredResults().equals(next.filteredResults())) return;
 			snapshot = next;
 			publishCurrent();
 		}

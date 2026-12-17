@@ -13,6 +13,7 @@
     "MixinIngredientFilter",
     "MixinIngredientListRenderer",
     "MixinIngredientListOverlay",
+    "MixinEmiSearch",
     "MixinEmiScreenSpace",
     "MixinEmiScreenManager",
     "MixinKubeJSScriptManager"

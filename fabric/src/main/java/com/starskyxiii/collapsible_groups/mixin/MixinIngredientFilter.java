@@ -67,6 +67,11 @@ public abstract class MixinIngredientFilter {
 		this.cg$controller.initialize();
 	}
 
+	@Inject(method = "invalidateCache()V", at = @At("HEAD"), require = 1, allow = 1)
+	private void cg$onInvalidateCache(CallbackInfo ci) {
+		if (this.cg$controller != null) this.cg$controller.searchTextChanged();
+	}
+
 	// These alter the empty-query source. Search-text invalidateCache deliberately is not a source change.
 	// Mark pending changes at entry: optimized JEI methods may reuse local slot 0 before returning.
 	// The controller consumes the flag only when getElements runs after JEI updates its dirty state.

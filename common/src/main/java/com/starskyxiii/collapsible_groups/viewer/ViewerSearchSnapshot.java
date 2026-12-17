@@ -8,8 +8,14 @@ public record ViewerSearchSnapshot<E>(
 	String searchText,
 	List<ViewerIngredient<E>> filteredResults,
 	boolean ungroupSmallGroups,
-	int ungroupThreshold
+	int ungroupThreshold,
+	boolean groupsOnly
 ) {
+	public ViewerSearchSnapshot(String searchText, List<ViewerIngredient<E>> filteredResults,
+		boolean ungroupSmallGroups, int ungroupThreshold) {
+		this(searchText, filteredResults, ungroupSmallGroups, ungroupThreshold, false);
+	}
+
 	public ViewerSearchSnapshot {
 		Objects.requireNonNull(searchText, "searchText");
 		filteredResults = List.copyOf(filteredResults);

@@ -326,6 +326,7 @@ public final class JeiViewerAdapter implements ViewerAdapter<ITypedIngredient<?>
 		String searchText,
 		boolean ungroupSmallGroups,
 		int ungroupThreshold,
+		boolean groupsOnly,
 		GroupExpansionState expansionState,
 		JeiViewerGroupIndex.ProjectableSnapshot projectable
 	) {
@@ -334,8 +335,14 @@ public final class JeiViewerAdapter implements ViewerAdapter<ITypedIngredient<?>
 			searchText,
 			canonical.entries(),
 			ungroupSmallGroups,
-			ungroupThreshold
+			ungroupThreshold,
+			groupsOnly
 		);
+		return project(snapshot, expansionState, projectable);
+	}
+
+	public ViewerProjection<ITypedIngredient<?>> project(ViewerSearchSnapshot<ITypedIngredient<?>> snapshot,
+		GroupExpansionState expansionState, JeiViewerGroupIndex.ProjectableSnapshot projectable) {
 		searchState.update(snapshot);
 		return GroupProjectionEngine.project(snapshot, expansionState, projectable.owners(), projectable.ownership());
 	}

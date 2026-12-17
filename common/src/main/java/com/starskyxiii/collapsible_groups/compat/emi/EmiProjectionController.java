@@ -17,7 +17,7 @@ public final class EmiProjectionController {
 		String text = searchPanel ? dev.emi.emi.api.EmiApi.getSearchText() : "";
 		EmiViewerAdapter.ProjectionCacheKey currentReadiness = EmiViewerAdapter.instance().projectionCacheKey();
 		return cache.project(original, searchPanel, text, currentReadiness,
-			() -> EmiViewerAdapter.instance().projectIndex(original, searchPanel));
+			() -> EmiViewerAdapter.instance().projectIndex(original, searchPanel, text));
 	}
 
 	static boolean shouldMemoize(EmiViewerAdapter.ProjectionCacheKey key) {
