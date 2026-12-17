@@ -466,6 +466,12 @@ public final class JeiIngredientFilterController {
 			.createTypedIngredient(GroupIcon.TYPE, icon)
 			.orElseThrow(() -> new IllegalStateException(
 				"JEI could not create a GroupIcon typed ingredient; GroupIcon.TYPE must be registered first"));
+		return new GroupHeaderElement(typedIcon,
+			buildCountLabel(header.itemCount(), header.fluidCount(), header.genericCount()),
+			() -> createPreviewTooltip(header), onToggle);
+	}
+
+	private static PreviewTooltipComponent createPreviewTooltip(ViewerProjection.GroupHeader<ITypedIngredient<?>> header) {
 		int previewSize = Math.min(header.children().size(), PreviewTooltipComponent.MAX_ENTRIES);
 		List<GroupPreviewEntry> preview = new ArrayList<>(previewSize);
 		List<ITypedIngredient<?>> generic = new ArrayList<>();
@@ -480,9 +486,7 @@ public final class JeiIngredientFilterController {
 			}
 		}
 		preview.addAll(com.starskyxiii.collapsible_groups.compat.jei.preview.JeiGroupPreviewEntries.fromTypedIngredients(generic));
-		return new GroupHeaderElement(typedIcon,
-			buildCountLabel(header.itemCount(), header.fluidCount(), header.genericCount()),
-			new PreviewTooltipComponent(preview, header.children().size()), onToggle);
+		return new PreviewTooltipComponent(preview, header.children().size());
 	}
 
 	@SuppressWarnings("unchecked")

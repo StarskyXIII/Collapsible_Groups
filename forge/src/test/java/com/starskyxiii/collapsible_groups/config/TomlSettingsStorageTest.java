@@ -41,6 +41,20 @@ class TomlSettingsStorageTest {
         assertTrue(saved.contains("[debug]"));
     }
 
+    @Test void tooltipPreviewModeDefaultsForOldConfigsAndPersistsEveryMode() throws Exception {
+        Path path = directory.resolve("settings.toml");
+        Files.writeString(path, "[ui]\nshowManagerButton = false\n");
+        var storage = new TomlSettingsStorage(path);
+        var draft = new SettingsDraft(storage.read());
+        assertEquals(TooltipPreviewMode.ALWAYS, draft.tooltipPreviewMode);
+        for (var mode : TooltipPreviewMode.values()) {
+            draft.tooltipPreviewMode = mode;
+            storage.write(draft.snapshot());
+            assertEquals(mode, storage.read().tooltipPreviewMode());
+            assertFalse(storage.read().showManagerButton());
+        }
+    }
+
     @Test void missingFileCreatesTheExistingConfigurationShape() throws Exception {
         Path path = directory.resolve("nested/settings.toml");
         var storage = new TomlSettingsStorage(path);

@@ -20,6 +20,7 @@ public final class ForgeConfig extends AcceptedConfigProvider {
 
 	/** Whether grouped slots draw a semi-transparent background tint. */
 	public static final ForgeConfigSpec.BooleanValue SHOW_GROUP_BACKGROUNDS;
+	public static final ForgeConfigSpec.EnumValue<TooltipPreviewMode> TOOLTIP_PREVIEW_MODE;
 
 	/** Whether small matching groups are shown as regular entries while filtering JEI search results. */
 	public static final ForgeConfigSpec.BooleanValue SEARCH_UNGROUP_SMALL_GROUPS;
@@ -79,6 +80,8 @@ public final class ForgeConfig extends AcceptedConfigProvider {
 				"Set to false to keep group backgrounds fully transparent while preserving the +/- indicator and borders."
 			)
 			.define("showGroupBackgrounds", true);
+		TOOLTIP_PREVIEW_MODE = builder.comment("When collapsed group tooltips show the ingredient preview grid.")
+			.defineEnum("tooltipPreviewMode", TooltipPreviewMode.ALWAYS);
 		SEARCH_UNGROUP_SMALL_GROUPS = builder
 			.comment(
 				"Whether small matching groups should be shown as regular entries while filtering JEI search results.",

@@ -1,5 +1,7 @@
 package com.starskyxiii.collapsible_groups.platform.services;
 
+import com.starskyxiii.collapsible_groups.config.TooltipPreviewMode;
+
 /**
  * Platform-agnostic access to mod configuration values used by common code.
  * Each loader provides its own implementation (NeoForge via ModConfigSpec,
@@ -21,6 +23,8 @@ public interface IConfigProvider {
 
 	/** Whether group slots should draw their semi-transparent background tint. */
 	boolean showGroupBackgrounds();
+
+	default TooltipPreviewMode tooltipPreviewMode() { return TooltipPreviewMode.ALWAYS; }
 
 	/** Whether small matching groups should be shown as regular entries while filtering JEI search results. */
 	boolean searchUngroupSmallGroups();

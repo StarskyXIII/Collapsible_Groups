@@ -1,5 +1,8 @@
 package com.starskyxiii.collapsible_groups.compat.jei.element;
 
+import com.google.common.base.Suppliers;
+import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewTooltip;
+import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewTooltip.Preview;
 import com.starskyxiii.collapsible_groups.client.preview.PreviewTooltipComponent;
 import com.starskyxiii.collapsible_groups.compat.jei.runtime.GroupRegistry;
 import com.starskyxiii.collapsible_groups.compat.jei.ui.GroupThemeResolver;
@@ -27,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Unified JEI element for all collapsible group header slots.
@@ -36,18 +40,18 @@ public final class GroupHeaderElement implements IElement<GroupIcon>, PreRenderI
 
 	private final ITypedIngredient<GroupIcon> typedIcon;
 	private final Component countLabel;
-	private final PreviewTooltipComponent preview;
+	private final Supplier<PreviewTooltipComponent> preview;
 	private final Runnable onToggle;
 
 	public GroupHeaderElement(
 		ITypedIngredient<GroupIcon> typedIcon,
 		Component countLabel,
-		PreviewTooltipComponent preview,
+		Supplier<PreviewTooltipComponent> preview,
 		Runnable onToggle
 	) {
 		this.typedIcon = typedIcon;
 		this.countLabel = countLabel;
-		this.preview = preview;
+		this.preview = Suppliers.memoize(preview::get);
 		this.onToggle = onToggle;
 	}
 
@@ -83,14 +87,18 @@ public final class GroupHeaderElement implements IElement<GroupIcon>, PreRenderI
 	@Override
 	public void getTooltip(JeiTooltip tooltip, IngredientGridTooltipHelper tooltipHelper,
 	                       IIngredientRenderer<GroupIcon> renderer, IIngredientHelper<GroupIcon> helper) {
+		boolean expanded = icon().isExpanded();
+		appendTooltip(tooltip, expanded, Preview.current(expanded, Services.CONFIG.tooltipPreviewMode()));
+	}
+
+	void appendTooltip(JeiTooltip tooltip, boolean expanded, Preview display) {
 		tooltip.add(icon().displayNameComponent().copy()
 			.withStyle(style -> style.withColor(TextColor.fromRgb(GroupThemeResolver.groupNameColor(icon().groupId())))));
 		tooltip.add(countLabel);
-		if (!icon().isExpanded()) {
-			tooltip.add(preview);
-		}
-		String actionKey = icon().isExpanded() ? ModTranslationKeys.TOOLTIP_COLLAPSE : ModTranslationKeys.TOOLTIP_EXPAND;
+		if (display == Preview.GRID) tooltip.add(preview.get());
+		String actionKey = expanded ? ModTranslationKeys.TOOLTIP_COLLAPSE : ModTranslationKeys.TOOLTIP_EXPAND;
 		tooltip.add(Component.translatable(actionKey).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+		if (display == Preview.SHIFT_HINT) tooltip.add(GroupPreviewTooltip.shiftHint());
 	}
 
 	@Override

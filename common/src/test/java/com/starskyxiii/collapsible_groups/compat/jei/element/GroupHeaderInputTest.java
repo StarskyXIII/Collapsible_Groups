@@ -36,7 +36,7 @@ class GroupHeaderInputTest {
 			new Class<?>[]{IInternalKeyMappings.class}, (p, m, a) -> left);
 		UserInput press = UserInput.fromVanilla(1, 1, 0, InputPhase.PRESS).orElseThrow();
 		UserInput release = UserInput.fromVanilla(1, 1, 0, InputPhase.RELEASE).orElseThrow();
-		var header = new GroupHeaderElement(typed, Component.empty(), new PreviewTooltipComponent(List.of()), changes::incrementAndGet);
+		var header = new GroupHeaderElement(typed, Component.empty(), () -> new PreviewTooltipComponent(List.of()), changes::incrementAndGet);
 		GroupExpandState.load(Set.of());
 		try {
 			var action = header.prepareAction(press, keys).orElseThrow();

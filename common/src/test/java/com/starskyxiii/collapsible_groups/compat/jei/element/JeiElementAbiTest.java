@@ -1,6 +1,8 @@
 package com.starskyxiii.collapsible_groups.compat.jei.element;
 
 import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewEntry;
+import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewTooltip.Preview;
+import com.starskyxiii.collapsible_groups.config.TooltipPreviewMode;
 import com.starskyxiii.collapsible_groups.client.preview.PreviewTooltipComponent;
 import com.starskyxiii.collapsible_groups.i18n.ModTranslationKeys;
 import com.starskyxiii.collapsible_groups.persistence.GroupExpandState;
@@ -15,10 +17,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -54,7 +58,7 @@ class JeiElementAbiTest {
 		GroupExpandState.load(expanded ? Set.of(GROUP_ID) : Set.of());
 		var preview = GroupPreviewEntry.ofRenderer((graphics, x, y) -> {});
 		var count = Component.literal("3 entries");
-		var header = new GroupHeaderElement(icon(), count, new PreviewTooltipComponent(List.of(preview)), () -> {});
+		var header = new GroupHeaderElement(icon(), count, () -> new PreviewTooltipComponent(List.of(preview)), () -> {});
 		var tooltip = new JeiTooltip();
 
 		header.getTooltip(tooltip, null, null, null);
@@ -75,10 +79,35 @@ class JeiElementAbiTest {
 		assertTrue(action.getStyle().isItalic());
 	}
 
+	@ParameterizedTest
+	@CsvSource({"ALWAYS,false,true,false", "SHIFT,true,true,false", "SHIFT,false,false,true", "NEVER,true,false,false"})
+	void collapsedTooltipFetchesGridOnlyWhenVisible(TooltipPreviewMode mode, boolean shiftDown,
+	                                              boolean grid, boolean hint) {
+		var fetches = new AtomicInteger();
+		var header = new GroupHeaderElement(icon(), Component.empty(), () -> {
+			fetches.incrementAndGet();
+			return new PreviewTooltipComponent(List.of());
+		}, () -> {});
+		var display = Preview.resolve(false, mode, shiftDown);
+		var tooltip = new JeiTooltip();
+		header.appendTooltip(tooltip, false, display);
+		header.appendTooltip(new JeiTooltip(), false, display);
+
+		assertEquals(grid ? 1 : 0, fetches.get());
+		var lines = tooltip.getLines();
+		assertEquals(grid || hint ? 4 : 3, lines.size());
+		assertEquals(grid, lines.get(2).right().isPresent());
+		if (hint) {
+			var line = assertInstanceOf(Component.class, lines.get(3).left().orElseThrow());
+			assertEquals(ModTranslationKeys.TOOLTIP_PREVIEW_SHIFT,
+				assertInstanceOf(TranslatableContents.class, line.getContents()).getKey());
+		}
+	}
+
 	@Test
 	void headerRetainsIngredientAndDoesNotOpenRecipes() {
 		var ingredient = icon();
-		IElement<GroupIcon> header = new GroupHeaderElement(ingredient, Component.empty(), new PreviewTooltipComponent(List.of()), () -> {});
+		IElement<GroupIcon> header = new GroupHeaderElement(ingredient, Component.empty(), () -> new PreviewTooltipComponent(List.of()), () -> {});
 		assertSame(ingredient, header.getTypedIngredient());
 		assertDoesNotThrow(() -> header.show(null, null, List.of()));
 	}

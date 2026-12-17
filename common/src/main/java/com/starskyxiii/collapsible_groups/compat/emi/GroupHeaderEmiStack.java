@@ -4,9 +4,11 @@ import com.starskyxiii.collapsible_groups.viewer.ViewerIngredient;
 import com.starskyxiii.collapsible_groups.viewer.ViewerProjection;
 import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewEntry;
 import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewTooltip;
+import com.starskyxiii.collapsible_groups.client.preview.GroupPreviewTooltip.Preview;
 import com.starskyxiii.collapsible_groups.client.preview.PreviewTooltipComponent;
 import com.starskyxiii.collapsible_groups.compat.jei.ui.GroupThemeResolver;
 import com.starskyxiii.collapsible_groups.i18n.ModTranslationKeys;
+import com.starskyxiii.collapsible_groups.platform.Services;
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import net.minecraft.ChatFormatting;
@@ -80,18 +82,35 @@ public final class GroupHeaderEmiStack extends EmiStack {
 
 	@Override
 	public List<Component> getTooltipText() {
-		return List.of(themedName(), GroupPreviewTooltip.buildCountLabel(
-			header.itemCount(), header.fluidCount(), header.genericCount()), actionHint());
+		var name = themedName();
+		var count = GroupPreviewTooltip.buildCountLabel(header.itemCount(), header.fluidCount(), header.genericCount());
+		var action = actionHint();
+		return currentPreview() == Preview.SHIFT_HINT
+			? List.of(name, count, action, GroupPreviewTooltip.shiftHint())
+			: List.of(name, count, action);
 	}
 
 	@Override
 	public List<ClientTooltipComponent> getTooltip() {
+		return buildTooltip(currentPreview());
+	}
+
+	private Preview currentPreview() {
+		return Preview.current(header.expanded(), Services.CONFIG.tooltipPreviewMode());
+	}
+
+	List<ClientTooltipComponent> buildTooltip(Preview display) {
 		List<ClientTooltipComponent> result = new ArrayList<>();
 		result.add(ClientTooltipComponent.create(themedName().getVisualOrderText()));
 		result.add(ClientTooltipComponent.create(GroupPreviewTooltip.buildCountLabel(
 			header.itemCount(), header.fluidCount(), header.genericCount()).getVisualOrderText()));
-		if (!header.expanded()) result.add(new PreviewTooltipComponent(previewEntries()));
+		if (display == Preview.GRID) {
+			result.add(new PreviewTooltipComponent(previewEntries(), header.children().size()));
+		}
 		result.add(ClientTooltipComponent.create(actionHint().getVisualOrderText()));
+		if (display == Preview.SHIFT_HINT) {
+			result.add(ClientTooltipComponent.create(GroupPreviewTooltip.shiftHint().getVisualOrderText()));
+		}
 		return List.copyOf(result);
 	}
 
@@ -107,7 +126,7 @@ public final class GroupHeaderEmiStack extends EmiStack {
 
 	List<GroupPreviewEntry> previewEntries() {
 		if (previewEntries == null) {
-			previewEntries = header.children().stream().map(child -> GroupPreviewEntry.ofRenderer((graphics, x, y) ->
+			previewEntries = header.children().stream().limit(PreviewTooltipComponent.MAX_ENTRIES).map(child -> GroupPreviewEntry.ofRenderer((graphics, x, y) ->
 				child.entry().render(graphics, x, y, 0, EmiIngredient.RENDER_ICON))).toList();
 		}
 		return previewEntries;

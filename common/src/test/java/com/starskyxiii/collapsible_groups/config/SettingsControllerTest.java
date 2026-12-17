@@ -219,6 +219,29 @@ class SettingsControllerTest {
         assertEquals(List.of("builtins", "builtins"), fixture.events);
     }
 
+    @Test void jsonPreviewModeRoundTripsThroughTheAcceptedProvider() throws Exception {
+        Path path = directory.resolve("settings.json");
+        Files.writeString(path, "{\"ui\":{\"showManagerButton\":false}}");
+        var storage = new JsonSettingsStorage(path);
+        var provider = new AcceptedConfigProvider() {
+            public SettingsSnapshot read() throws Exception { return storage.read(); }
+            public void write(SettingsSnapshot settings) throws Exception { storage.write(settings); }
+        };
+        var controller = provider.settings();
+        assertEquals(SettingsController.Result.SUCCESS, controller.initialize());
+        assertEquals(TooltipPreviewMode.ALWAYS, provider.tooltipPreviewMode());
+        var draft = new SettingsDraft(controller.snapshot());
+        for (var mode : List.of(TooltipPreviewMode.SHIFT, TooltipPreviewMode.NEVER, TooltipPreviewMode.ALWAYS)) {
+            draft.tooltipPreviewMode = mode;
+            assertEquals(SettingsController.Result.SUCCESS, controller.save(draft.snapshot()));
+            assertEquals(mode, provider.tooltipPreviewMode());
+            assertEquals(mode, storage.read().tooltipPreviewMode());
+            assertEquals(SettingsController.Result.SUCCESS, controller.reload());
+            assertEquals(mode, new SettingsDraft(controller.snapshot()).tooltipPreviewMode);
+            assertFalse(provider.showManagerButton());
+        }
+    }
+
     private static SettingsController.Effects noEffects() {
         return new SettingsController.Effects() {
             public void builtins() {}

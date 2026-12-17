@@ -6,6 +6,7 @@ import com.starskyxiii.collapsible_groups.client.editor.EditorIngredientTags;
 import com.starskyxiii.collapsible_groups.client.editor.EditorTagCatalog;
 import com.starskyxiii.collapsible_groups.client.editor.EditorIngredientIds;
 import com.starskyxiii.collapsible_groups.client.editor.EditorIdCatalog;
+import com.starskyxiii.collapsible_groups.platform.Services;
 import net.minecraft.resources.ResourceLocation;
 import com.starskyxiii.collapsible_groups.ingredient.TagQueryDiagnostics;
 import com.starskyxiii.collapsible_groups.Constants;
@@ -41,6 +42,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -422,9 +424,11 @@ final class EmiEditorRuntimeAccess implements EditorRuntimeAccess {
 	}
 
 	@Override public PreviewTooltip previewTooltip(String displayName, int nameColorRgb, int itemCount,
-		int fluidCount, int genericCount, boolean expanded, List<PreviewEntry> entries) {
+		int fluidCount, int genericCount, boolean expanded, Supplier<List<PreviewEntry>> entries) {
 		GroupPreviewTooltip.Result result = GroupPreviewTooltip.build(displayName, nameColorRgb, itemCount,
-			fluidCount, genericCount, expanded, previewEntries(entries));
+			fluidCount, genericCount, expanded,
+			GroupPreviewTooltip.Preview.current(expanded, Services.CONFIG.tooltipPreviewMode()),
+			() -> previewEntries(entries.get()));
 		return new PreviewTooltip(result.lines(), result.visual());
 	}
 
