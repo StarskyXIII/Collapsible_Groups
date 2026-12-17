@@ -1,10 +1,12 @@
 package com.starskyxiii.collapsible_groups.compat.jei.runtime;
 
-import mezz.jei.api.gui.handlers.IGuiProperties;
+import mezz.jei.api.ingredients.IIngredientHelper;
+import mezz.jei.api.ingredients.ITypedIngredient;
 import mezz.jei.common.input.IInternalKeyMappings;
 import mezz.jei.gui.bookmarks.BookmarkList;
 import mezz.jei.gui.elements.IconButton;
 import mezz.jei.gui.input.GuiTextFieldFilter;
+import mezz.jei.gui.ingredients.IListElementInfo;
 import mezz.jei.common.input.IInputTarget;
 import mezz.jei.common.input.UserInput;
 import mezz.jei.gui.overlay.IngredientListOverlay;
@@ -17,6 +19,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -41,7 +44,27 @@ class JeiInternalAbiTest {
 			Stream.class,
 			filter.getDeclaredMethod("getIngredientListUncached", String.class).getReturnType()
 		);
-		assertNotNull(filter.getDeclaredMethod("notifyListenersOfChange"));
+		assertEquals(void.class, filter.getDeclaredMethod("notifyListenersOfChange").getReturnType());
+		assertEquals(void.class, filter.getDeclaredMethod("updateDirtyState").getReturnType());
+		assertEquals(List.class, filter.getDeclaredMethod("getElements").getReturnType());
+	}
+
+	@Test
+	void ingredientFilterRetainsSourceChangeHooksAtTheMinimumJeiVersion() throws ReflectiveOperationException {
+		Class<?> filter = Class.forName("mezz.jei.gui.ingredients.IngredientFilter");
+		for (String method : List.of("updateHidden", "markSortIndexesDirty", "rebuildItemFilter")) {
+			assertEquals(void.class, filter.getDeclaredMethod(method).getReturnType());
+		}
+		for (String method : List.of("onIngredientsAdded", "onIngredientsRemoved")) {
+			assertEquals(void.class, filter.getDeclaredMethod(method, IIngredientHelper.class, Collection.class)
+				.getReturnType());
+		}
+		assertEquals(void.class, filter.getDeclaredMethod("addIngredient", IListElementInfo.class).getReturnType());
+		assertEquals(void.class, filter.getDeclaredMethod("onIngredientVisibilityChanged", ITypedIngredient.class,
+			boolean.class).getReturnType());
+		assertEquals(void.class, filter.getDeclaredMethod("onIngredientsVisibilityChanged", Collection.class,
+			boolean.class).getReturnType());
+		// The onIngredientsUpdated hook is optional because JEI added it after the minimum version.
 	}
 
 	@Test

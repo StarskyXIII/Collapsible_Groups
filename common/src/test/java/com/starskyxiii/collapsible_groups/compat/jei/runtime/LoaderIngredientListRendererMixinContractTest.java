@@ -1,12 +1,20 @@
 package com.starskyxiii.collapsible_groups.compat.jei.runtime;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -50,6 +58,66 @@ class LoaderIngredientListRendererMixinContractTest {
 		assertTrue(mixinJson.contains("\"MixinIngredientListRenderer\""));
 		assertTrue(plugin.contains(
 			"\"com.starskyxiii.collapsible_groups.mixin.MixinIngredientListRenderer\""));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"fabric", "neoforge"})
+	void connectedBordersFlushAtTheEndOfTheGridRenderer(String loader) throws IOException {
+		String source = Files.readString(root().resolve(loader).resolve(MIXIN_SOURCE));
+		String selector = loader.equals("fabric") ? "render"
+			: "render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V";
+		assertTrue(source.contains("""
+			@Inject(method = "%s", at = @At("TAIL"), require = 1)
+				private void cg$drawConnectedBorders(GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
+					GroupBorderRenderer.renderAndClear(guiGraphics);
+			""".formatted(selector)));
+	}
+
+	@Test
+	void scrollingGridScissorsListRendererToItsArea() throws IOException {
+		String grid = "mezz/jei/gui/overlay/ingredients/IngredientGrid";
+		List<String> scrollingCalls = new ArrayList<>();
+		List<String> contentsCalls = new ArrayList<>();
+		try (var stream = getClass().getResourceAsStream("/" + grid + ".class")) {
+			new ClassReader(stream).accept(new ClassVisitor(Opcodes.ASM9) {
+				@Override
+				public MethodVisitor visitMethod(int access, String name, String descriptor, String signature,
+					String[] exceptions) {
+					return switch (name) {
+						case "draw" -> new MethodVisitor(Opcodes.ASM9) {
+							@Override
+							public void visitMethodInsn(int opcode, String owner, String method, String desc,
+								boolean isInterface) {
+								if (owner.equals("mezz/jei/common/util/ImmutableRect2i")
+									|| method.equals("enableScissor") || method.equals("disableScissor")
+									|| (owner.equals(grid) && method.equals("drawContents"))) {
+									scrollingCalls.add(method);
+								}
+							}
+						};
+						case "drawContents" -> new MethodVisitor(Opcodes.ASM9) {
+							@Override
+							public void visitMethodInsn(int opcode, String owner, String method, String desc,
+								boolean isInterface) {
+								if (owner.equals("mezz/jei/gui/overlay/ingredients/IngredientListRenderer")
+									&& method.equals("render")) {
+									contentsCalls.add(method);
+								}
+							}
+						};
+						default -> null;
+					};
+				}
+			}, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+		}
+
+		int scissorStart = scrollingCalls.indexOf("enableScissor");
+		int scissorEnd = scrollingCalls.indexOf("disableScissor");
+		assertTrue(scissorStart >= 6 && scissorEnd > scissorStart, "grid must scope its scrolling scissor");
+		assertEquals(List.of("x", "y", "x", "width", "y", "height"),
+			scrollingCalls.subList(scissorStart - 6, scissorStart));
+		assertEquals(List.of("drawContents"), scrollingCalls.subList(scissorStart + 1, scissorEnd));
+		assertEquals(List.of("render"), contentsCalls);
 	}
 
 	private static Path root() {

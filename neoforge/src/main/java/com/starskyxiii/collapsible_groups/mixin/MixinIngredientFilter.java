@@ -38,7 +38,7 @@ public abstract class MixinIngredientFilter {
 	@org.spongepowered.asm.mixin.gen.Invoker("updateDirtyState")
 	protected abstract void cg$updateDirtyState();
 
-	@Inject(method = "<init>", at = @At("TAIL"), require = 0)
+	@Inject(method = "<init>", at = @At("TAIL"), require = 1)
 	private void cg$onInit(CallbackInfo ci) {
 		if (!ViewerLifecycleCoordinator.isJeiSelected()) return;
 		this.cg$controller = new JeiIngredientFilterController(
@@ -77,7 +77,7 @@ public abstract class MixinIngredientFilter {
 		if (this.cg$controller != null) this.cg$controller.sourceChanged();
 	}
 
-	@Inject(method = "getElements", at = @At("HEAD"), cancellable = true, require = 0)
+	@Inject(method = "getElements()Ljava/util/List;", at = @At("HEAD"), cancellable = true, require = 1)
 	private void cg$onGetElements(CallbackInfoReturnable<List<IElement<?>>> cir) {
 		if (!ViewerLifecycleCoordinator.isJeiSelected() || this.cg$controller == null) return;
 		cir.setReturnValue(JeiIngredientFilterHook.getElementsAfterDirtyStateUpdate(
