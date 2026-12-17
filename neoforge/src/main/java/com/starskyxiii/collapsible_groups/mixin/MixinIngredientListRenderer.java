@@ -36,9 +36,11 @@ public abstract class MixinIngredientListRenderer {
 			});
 		}
 	}
+
 	// JEI still has its grid scissor active here in scrolling mode.
+	// Use a static handler because JEI 29.53 can reuse local slot 0 before returning.
 	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("TAIL"), require = 1)
-	private void cg$drawConnectedBorders(GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
+	private static void cg$drawConnectedBorders(GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
 		GroupBorderRenderer.renderAndClear(guiGraphics);
 	}
 }

@@ -62,15 +62,15 @@ class LoaderIngredientListRendererMixinContractTest {
 
 	@ParameterizedTest
 	@ValueSource(strings = {"fabric", "neoforge"})
-	void connectedBordersFlushAtTheEndOfTheGridRenderer(String loader) throws IOException {
+	void connectedBordersFlushWithoutReadingTheRendererReceiver(String loader) throws IOException {
 		String source = Files.readString(root().resolve(loader).resolve(MIXIN_SOURCE));
 		String selector = loader.equals("fabric") ? "render"
 			: "render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V";
 		assertTrue(source.contains("""
 			@Inject(method = "%s", at = @At("TAIL"), require = 1)
-				private void cg$drawConnectedBorders(GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
+				private static void cg$drawConnectedBorders(GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
 					GroupBorderRenderer.renderAndClear(guiGraphics);
-			""".formatted(selector)));
+			""".formatted(selector)), "render tail must not load the receiver from local slot 0");
 	}
 
 	@Test
