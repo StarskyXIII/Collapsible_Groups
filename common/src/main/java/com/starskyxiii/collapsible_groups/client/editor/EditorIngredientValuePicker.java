@@ -183,17 +183,20 @@ final class EditorIngredientValuePicker {
 	}
 
 	boolean key(int key, int scan, int mods) {
-        press.clear();
 		refresh();
-		if (key == 256) { cancel.run(); return true; }
+		if (key == 256) { press.clear(); cancel.run(); return true; }
 		if (key == 258) { focus(Math.floorMod(focus + ((mods & 1) == 0 ? 1 : -1), 5)); return true; }
 		if (key == 265 || key == 264) {
+			int previous = selection.selectedIndex();
 			selection.move(key == 264 ? 1 : -1);
+			if (selection.selectedIndex() != previous
+				&& press.isHeld(ModTranslationKeys.EDITOR_RULES_PICKER_CONFIRM)) press.clear();
 			int y = selection.selectedIndex() * 18;
 			offset = Math.max(0, Math.min(maxOffset(), y < offset ? y : y + 18 > offset + list().height() ? y + 18 - list().height() : offset));
 			return true;
 		}
 		if (key == 257 || key == 335 || key == 32 && focus > 0) {
+			press.clear();
 			if (focus == 2) cancel.run();
 			else if (focus == 3) manual.accept(search.getValue());
 			else accept();
@@ -204,9 +207,11 @@ final class EditorIngredientValuePicker {
 
 	boolean character(char c, int mods) { return search.isFocused() && search.charTyped(c, mods); }
 	boolean textFocused() { return search.isFocused(); }
-	void scroll(double delta) { press.clear(); refresh(); offset = Math.max(0, Math.min(maxOffset(), offset - (int) Math.signum(delta) * 18)); }
-	void drag(double my) {
-		if (refresh() || !dragging) return;
+	void scroll(double delta) { refresh(); offset = Math.max(0, Math.min(maxOffset(), offset - (int) Math.signum(delta) * 18)); }
+	void drag(double mx, double my, int button) {
+		if (button != 0 || refresh()) return;
+		if (press.target() != null && !press.isHeld(commandAt(mx, my))) press.clear();
+		if (!dragging) return;
 		offset = Math.max(0, Math.min(maxOffset(), dragOffset + (int) ((my - dragY) * selection.rows().size() * 18 / Math.max(1, list().height()))));
 	}
     private String commandAt(double mx, double my) {

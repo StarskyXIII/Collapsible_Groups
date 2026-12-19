@@ -160,6 +160,11 @@ public final class ColorPicker {
         return true;
     }
 
+    public boolean mouseDragged(double x, double y) {
+        if (press.target() != null && !press.isHeld(commandAt(x, y))) press.clear();
+        return mouseDragged(x);
+    }
+
     public boolean mouseDragged(double x) {
         if (draggingChannel >= 0) drag(x);
         return true;
@@ -182,9 +187,13 @@ public final class ColorPicker {
     }
 
     public boolean keyPressed(int key, int scan, int modifiers) {
-        press.clear();
         if (key == GLFW.GLFW_KEY_ESCAPE) cancel();
-        else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { if (valid()) open = false; }
+        else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (valid()) {
+                press.clear();
+                open = false;
+            }
+        }
         else hex.keyPressed(key, scan, modifiers);
         return true;
     }

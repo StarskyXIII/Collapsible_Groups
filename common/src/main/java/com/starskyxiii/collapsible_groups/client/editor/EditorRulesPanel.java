@@ -1056,6 +1056,7 @@ final class EditorRulesPanel {
 		if (modal == ModalKind.FORM && !validateFormFields()) {
 			return;
 		}
+		commandPress.clear();
 		boolean changed = state.ruleEditChanged();
 		state.commitRuleEdit();
 		editingNode = null;
@@ -1433,7 +1434,10 @@ final class EditorRulesPanel {
 		if (total <= 0) {
 			return;
 		}
-		pickerSelected = Math.floorMod(pickerSelected + delta, total);
+		int selection = Math.floorMod(pickerSelected + delta, total);
+		if (selection != pickerSelected && commandPress.target() != null
+			&& commandPress.target().kind().equals("pickerConfirm")) commandPress.clear();
+		pickerSelected = selection;
 		EditorChrome.Rect list = pickerListRect(pickerModalRect());
 		int rowTop = pickerSelected * PICKER_ROW_H;
 		int rowBottom = rowTop + PICKER_ROW_H;
@@ -1916,6 +1920,7 @@ final class EditorRulesPanel {
 	private void confirmReferencePickerSelection() {
 		if (!canConfirmReference()) return;
 		if (editingNode == null || referencePickerSelected < 0) return;
+		commandPress.clear();
 		if (referencePickerMode == ReferencePickerMode.REFERENCE_ITEM) {
 			if (referencePickerSelected >= referenceFilteredItems.size()) return;
 			ItemStack selected = referenceFilteredItems.get(referencePickerSelected).copy();
@@ -2022,9 +2027,12 @@ final class EditorRulesPanel {
 		if (total <= 0) return;
 		int step = referencePickerMode == ReferencePickerMode.REFERENCE_ITEM
 			? referenceItemColumns(pickerListRect(referencePickerModalRect())) : 1;
-		referencePickerSelected = referencePickerSelected < 0
+		int selection = referencePickerSelected < 0
 			? (delta > 0 ? 0 : total - 1)
 			: Math.floorMod(referencePickerSelected + delta * step, total);
+		if (selection != referencePickerSelected && commandPress.target() != null
+			&& commandPress.target().kind().equals("referenceConfirm")) commandPress.clear();
+		referencePickerSelected = selection;
 		scrollReferencePickerToSelection();
 	}
 
@@ -2799,8 +2807,11 @@ final class EditorRulesPanel {
 	}
 
 	boolean mouseDragged(double mx, double my, int button) {
-		if (modal == ModalKind.TYPE_PICKER) { typePicker.drag(my); return true; }
-		if (modal == ModalKind.VALUE_PICKER) { valuePicker.drag(my); return true; }
+		if (button == 0 && commandPress.target() != null && !commandPress.isHeld(commandAt(mx, my))) {
+			commandPress.clear();
+		}
+		if (modal == ModalKind.TYPE_PICKER) { typePicker.drag(mx, my, button); return true; }
+		if (modal == ModalKind.VALUE_PICKER) { valuePicker.drag(mx, my, button); return true; }
 		if (isModalOpen()) {
 			if (modalDragging) {
 				EditorChrome.Rect list = switch (modal) {
@@ -2950,7 +2961,6 @@ final class EditorRulesPanel {
 	}
 
 	boolean mouseScrolled(double mx, double my, double deltaY) {
-		commandPress.clear();
 		if (modal == ModalKind.TYPE_PICKER) { typePicker.scroll(deltaY); return true; }
 		if (modal == ModalKind.VALUE_PICKER) { valuePicker.scroll(deltaY); return true; }
 		if (dragNode != null) {
@@ -2966,7 +2976,9 @@ final class EditorRulesPanel {
 		}
 		if (modal == ModalKind.MENU) {
 			EditorChrome.Rect list = menuListRect(menuModalRect());
+			int previousOffset = modalScrollOffset;
 			scrollModal(deltaY, menuContentHeight(), list.height());
+			if (modalScrollOffset != previousOffset) commandPress.clear();
 			return true;
 		}
 		if (modal == ModalKind.PICKER) {
@@ -2987,12 +2999,14 @@ final class EditorRulesPanel {
 			return false;
 		}
 		int max = Math.max(0, contentHeight(buildRows()) - list.height());
-		if (max <= 0) {
-			scrollOffset = 0;
-			return true;
-		}
+		int previousOffset = scrollOffset;
 		scrollOffset = ScrollbarHelper.clamp(
 			scrollOffset - (int) Math.signum(deltaY) * (ROW_H + ROW_GAP), 0, max);
+		// Only row commands move with this list. The add buttons stay in place.
+		Command held = commandPress.target();
+		if (scrollOffset != previousOffset && held != null && held.value() instanceof GroupFilterRuleDraft.Node) {
+			commandPress.clear();
+		}
 		return true;
 	}
 
@@ -3025,7 +3039,6 @@ final class EditorRulesPanel {
 	}
 
 	boolean keyPressed(int key, int scan, int mods) {
-		commandPress.clear();
 		suppressTypeSpace = key == 32 && (modal == ModalKind.TYPE_PICKER && !typePicker.textFocused()
 			|| modal == ModalKind.VALUE_PICKER && !valuePicker.textFocused()
 			|| modal == ModalKind.FORM && (formTypeButtonFocused || formValueButtonFocused));
@@ -3057,6 +3070,7 @@ final class EditorRulesPanel {
 		}
 		if (isModalOpen()) {
 			if (key == 256) { // Escape
+				commandPress.clear();
 				if (modal == ModalKind.PICKER) {
 					// Exit path: Esc.
 					cancelOrReturnPicker();

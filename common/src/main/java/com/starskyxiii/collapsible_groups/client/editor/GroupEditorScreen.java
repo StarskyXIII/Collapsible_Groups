@@ -303,6 +303,7 @@ public class GroupEditorScreen extends Screen {
 	@Override
 	public void onClose() {
 		if (discardDialogOpen) {
+			dialogPress.clear();
 			discardDialogOpen = false;
 			return;
 		}
@@ -1236,9 +1237,11 @@ public class GroupEditorScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		clearHeldControls();
 		if (discardDialogOpen) {
-			if (keyCode == GLFW.GLFW_KEY_ESCAPE) discardDialogOpen = false;
+			if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+				dialogPress.clear();
+				discardDialogOpen = false;
+			}
 			return true;
 		}
 		if (activeMode == EditorShellMode.LOOK && settingsPanel.keyPressed(keyCode, scanCode, modifiers)) {
@@ -1295,9 +1298,13 @@ public class GroupEditorScreen extends Screen {
 	public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         updateSwitchHover(mouseX, mouseY);
 		if (discardDialogOpen) {
+			if (button == 0 && !dialogPress.isHeld(ConfirmDialog.hitTest(width, height, mouseX, mouseY))) {
+				dialogPress.clear();
+			}
 			return true;
 		}
 		if (button != 0) return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+		cancelControlsDraggedOutside(mouseX, mouseY);
 		if (activeMode == EditorShellMode.LOOK && settingsPanel.mouseDragged(mouseX, mouseY, button)) {
 			return true;
 		}
@@ -1314,11 +1321,22 @@ public class GroupEditorScreen extends Screen {
 		return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
 	}
 
+	private void cancelControlsDraggedOutside(double mouseX, double mouseY) {
+		saveButtonHeld = saveButtonHeld && shell.saveButton().contains(mouseX, mouseY);
+		cancelButtonHeld = cancelButtonHeld && shell.cancelButton().contains(mouseX, mouseY);
+		disableSourceCheckboxHeld = disableSourceCheckboxHeld && disableSourceOptionContains(mouseX, mouseY);
+		hideUsedHeld = hideUsedHeld && shell.hideUsedButton().contains(mouseX, mouseY);
+		if (heldMode != null && !modeSegmentContains(heldMode, mouseX, mouseY)) heldMode = null;
+		if (heldContentFilter != null && !contentFilterContains(heldContentFilter, mouseX, mouseY)) heldContentFilter = null;
+		if (pagePress.target() != null && !pagePress.isHeld(pageCommandAt(settingsPreviewLayout, mouseX, mouseY))) {
+			pagePress.clear();
+		}
+	}
+
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
-        updateSwitchHover(mouseX, mouseY);
-		clearHeldControls();
 		if (discardDialogOpen) return true;
+        updateSwitchHover(mouseX, mouseY);
 		if (activeMode == EditorShellMode.LOOK && settingsPanel.mouseScrolled(mouseX, mouseY, scrollY)) {
 			return true;
 		}
@@ -1338,6 +1356,7 @@ public class GroupEditorScreen extends Screen {
 
 	@Override
 	protected void repositionElements() {
+		clearHeldControls();
 		super.repositionElements();
 		shell = computeShellLayout();
 		layout = shell.panelLayout();
