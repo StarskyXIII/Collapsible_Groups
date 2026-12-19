@@ -1129,6 +1129,7 @@ final class EditorRulesPanel {
 	// ─────────────────────────────────────────────────────────────────────
 
 	private void openPicker() {
+		commandPress.clear();
 		modal = ModalKind.PICKER;
 		modalScrollOffset = 0;
 		pickerSnapshot = snapshotFor(pickerKind, editingNode.ingredientType());
@@ -1141,7 +1142,7 @@ final class EditorRulesPanel {
 		pickerSearch.setValue(pickerLastSearch.getOrDefault(pickerKind, ""));
 		pickerSearch.setResponder(value -> {
 			pickerLastSearch.put(pickerKind, value);
-			commandPress.clear();
+			clearPickerConfirmation();
 			pickerFilterDirty = true;
 			pickerFilterDeadline = System.currentTimeMillis() + FILTER_DEBOUNCE_MS;
 		});
@@ -1170,7 +1171,7 @@ final class EditorRulesPanel {
 	}
 
 	private void refilterPicker() {
-		commandPress.clear();
+		clearPickerConfirmation();
 		pickerFilterDirty = false;
 		String query = pickerSearch == null ? "" : pickerSearch.getValue().trim();
 		String lower = query.toLowerCase(Locale.ROOT);
@@ -1184,6 +1185,11 @@ final class EditorRulesPanel {
 		int total = pickerFiltered.size() + (pickerHasFallback ? 1 : 0);
 		pickerSelected = total > 0 ? Math.min(Math.max(pickerSelected, 0), total - 1) : -1;
 		clampModalScroll(pickerContentHeight(), pickerListRect(pickerModalRect()).height());
+	}
+
+	private void clearPickerConfirmation() {
+		Command held = commandPress.target();
+		if (held != null && held.kind().equals("pickerConfirm")) commandPress.clear();
 	}
 
 	private boolean fallbackValueValid(String query) {
@@ -1430,8 +1436,7 @@ final class EditorRulesPanel {
 			return;
 		}
 		int next = Math.floorMod(pickerSelected + delta, total);
-		if (next != pickerSelected && commandPress.target() != null
-			&& commandPress.target().kind().equals("pickerConfirm")) commandPress.clear();
+		if (next != pickerSelected) clearPickerConfirmation();
 		pickerSelected = next;
 		EditorChrome.Rect list = pickerListRect(pickerModalRect());
 		int rowTop = pickerSelected * PICKER_ROW_H;

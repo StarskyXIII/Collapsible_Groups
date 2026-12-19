@@ -10,6 +10,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.function.IntConsumer;
 
 public final class ColorPicker {
+    private static final String CONFIRM = "collapsible_groups.editor.rules.picker.confirm";
     private static final int[] SWATCHES = {
         0xFFFFFFFF, 0xFFCED2D6, 0xFF9DA3A9, 0xFF6B7178,
         0xFF3A3E44, 0xFF1E1F21, 0xFFE84C4C, 0xFFF08A3C,
@@ -23,6 +24,7 @@ public final class ColorPicker {
     private final IntConsumer onChange;
     private final Runnable onCancel;
     private final EditBox hex;
+    private String lastHexValue;
     private EditorChrome.Rect bounds;
     private int color;
     private int draggingChannel = -1;
@@ -42,6 +44,7 @@ public final class ColorPicker {
         hex.setMaxLength(10);
         setBounds(available);
         hex.setValue(SettingsSnapshot.hex(color, rgb));
+        lastHexValue = hex.getValue();
         hex.setResponder(this::typed);
         hex.setFocused(true);
     }
@@ -71,6 +74,9 @@ public final class ColorPicker {
     private boolean valid() { return ColorConfigParser.isValidArgb(hex.getValue()); }
 
     private void typed(String value) {
+        String current = hex.getValue();
+        if (!current.equals(lastHexValue) && press.isHeld(CONFIRM)) press.clear();
+        lastHexValue = current;
         if (syncing || !valid()) return;
         color = rgb ? 0xFF000000 | ColorConfigParser.parseRgb(value, color) : ColorConfigParser.parseArgb(value, color);
         onChange.accept(color);
@@ -124,7 +130,7 @@ public final class ColorPicker {
         UiSkinRenderer.drawOutline(graphics, field.x(), field.y(), field.width(), field.height(), outline);
         hex.setTextColor(valid() ? UiPalette.TEXT_PRIMARY : 0xFFFF6B5F);
         hex.render(graphics, mouseX, mouseY, 0);
-        button(graphics, bounds.right() - 127, "collapsible_groups.editor.rules.picker.confirm", valid(), mouseX, mouseY);
+        button(graphics, bounds.right() - 127, CONFIRM, valid(), mouseX, mouseY);
         button(graphics, bounds.right() - 66, "collapsible_groups.button.cancel", true, mouseX, mouseY);
     }
 
@@ -167,7 +173,7 @@ public final class ColorPicker {
 
     private String commandAt(double x, double y) {
         if (contains(bounds.right() - 66, bounds.bottom() - 28, 58, 20, x, y)) return "collapsible_groups.button.cancel";
-        if (valid() && contains(bounds.right() - 127, bounds.bottom() - 28, 58, 20, x, y)) return "collapsible_groups.editor.rules.picker.confirm";
+        if (valid() && contains(bounds.right() - 127, bounds.bottom() - 28, 58, 20, x, y)) return CONFIRM;
         return null;
     }
 
