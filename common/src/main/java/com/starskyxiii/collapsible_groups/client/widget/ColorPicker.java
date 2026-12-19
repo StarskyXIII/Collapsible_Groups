@@ -2,6 +2,8 @@ package com.starskyxiii.collapsible_groups.client.widget;
 
 import com.starskyxiii.collapsible_groups.config.ColorConfigParser;
 import com.starskyxiii.collapsible_groups.config.SettingsSnapshot;
+import com.starskyxiii.collapsible_groups.i18n.ModTranslationKeys;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.starskyxiii.collapsible_groups.client.widget.CompatEditBox;
@@ -25,6 +27,7 @@ public final class ColorPicker {
     private final CompatEditBox hex;
     private EditorChrome.Rect bounds;
     private int color;
+    private String hexValue;
     private int draggingChannel = -1;
     private boolean open = true;
     private boolean syncing;
@@ -41,9 +44,10 @@ public final class ColorPicker {
         hex.setBordered(false);
         hex.setMaxLength(10);
         setBounds(available);
-        hex.setValue(SettingsSnapshot.hex(color, rgb));
+        hexValue = SettingsSnapshot.hex(color, rgb);
+        hex.setValue(hexValue);
         hex.setResponder(this::typed);
-        hex.setFocused(true);
+        if (Minecraft.getInstance() != null) hex.setFocused(true);
     }
 
     public boolean isOpen() { return open; }
@@ -71,7 +75,11 @@ public final class ColorPicker {
     private boolean valid() { return ColorConfigParser.isValidArgb(hex.getValue()); }
 
     private void typed(String value) {
-        if (syncing || !valid()) return;
+        if (value.equals(hexValue)) return;
+        hexValue = value;
+        if (syncing) return;
+        if (press.isHeld(ModTranslationKeys.EDITOR_RULES_PICKER_CONFIRM)) press.clear();
+        if (!valid()) return;
         color = rgb ? 0xFF000000 | ColorConfigParser.parseRgb(value, color) : ColorConfigParser.parseArgb(value, color);
         onChange.accept(color);
     }
@@ -124,8 +132,8 @@ public final class ColorPicker {
         UiSkinRenderer.drawOutline(graphics, field.x(), field.y(), field.width(), field.height(), outline);
         hex.setTextColor(valid() ? UiPalette.TEXT_PRIMARY : 0xFFFF6B5F);
         hex.render(graphics, mouseX, mouseY, 0);
-        button(graphics, bounds.right() - 127, "collapsible_groups.editor.rules.picker.confirm", valid(), mouseX, mouseY);
-        button(graphics, bounds.right() - 66, "collapsible_groups.button.cancel", true, mouseX, mouseY);
+        button(graphics, bounds.right() - 127, ModTranslationKeys.EDITOR_RULES_PICKER_CONFIRM, valid(), mouseX, mouseY);
+        button(graphics, bounds.right() - 66, ModTranslationKeys.BUTTON_CANCEL, true, mouseX, mouseY);
     }
 
     private void button(GuiGraphicsExtractor graphics, int x, String key, boolean enabled, int mouseX, int mouseY) {
@@ -166,15 +174,15 @@ public final class ColorPicker {
     }
 
     private String commandAt(double x, double y) {
-        if (contains(bounds.right() - 66, bounds.bottom() - 28, 58, 20, x, y)) return "collapsible_groups.button.cancel";
-        if (valid() && contains(bounds.right() - 127, bounds.bottom() - 28, 58, 20, x, y)) return "collapsible_groups.editor.rules.picker.confirm";
+        if (contains(bounds.right() - 66, bounds.bottom() - 28, 58, 20, x, y)) return ModTranslationKeys.BUTTON_CANCEL;
+        if (valid() && contains(bounds.right() - 127, bounds.bottom() - 28, 58, 20, x, y)) return ModTranslationKeys.EDITOR_RULES_PICKER_CONFIRM;
         return null;
     }
 
     public boolean mouseReleased(double x, double y, int button) {
         if (button == 0) {
             String command = press.release(commandAt(x, y));
-            if ("collapsible_groups.button.cancel".equals(command)) cancel();
+            if (ModTranslationKeys.BUTTON_CANCEL.equals(command)) cancel();
             else if (command != null) open = false;
             draggingChannel = -1;
         }

@@ -1127,6 +1127,7 @@ final class EditorRulesPanel {
 	// ─────────────────────────────────────────────────────────────────────
 
 	private void openPicker() {
+		commandPress.clear();
 		modal = ModalKind.PICKER;
 		modalScrollOffset = 0;
 		pickerSnapshot = snapshotFor(pickerKind, editingNode.ingredientType());
@@ -1139,11 +1140,11 @@ final class EditorRulesPanel {
 		pickerSearch.setValue(pickerLastSearch.getOrDefault(pickerKind, ""));
 		pickerSearch.setResponder(value -> {
 			pickerLastSearch.put(pickerKind, value);
-			commandPress.clear();
+			clearPickerConfirmationPress();
 			pickerFilterDirty = true;
 			pickerFilterDeadline = System.currentTimeMillis() + FILTER_DEBOUNCE_MS;
 		});
-		pickerSearch.setFocused(true);
+		if (net.minecraft.client.Minecraft.getInstance() != null) pickerSearch.setFocused(true);
 		focusedField = pickerSearch;
 		refilterPicker();
 		scrollPickerToCurrent();
@@ -1168,7 +1169,7 @@ final class EditorRulesPanel {
 	}
 
 	private void refilterPicker() {
-		commandPress.clear();
+		clearPickerConfirmationPress();
 		pickerFilterDirty = false;
 		String query = pickerSearch == null ? "" : pickerSearch.getValue().trim();
 		String lower = query.toLowerCase(Locale.ROOT);
@@ -1182,6 +1183,11 @@ final class EditorRulesPanel {
 		int total = pickerFiltered.size() + (pickerHasFallback ? 1 : 0);
 		pickerSelected = total > 0 ? Math.min(Math.max(pickerSelected, 0), total - 1) : -1;
 		clampModalScroll(pickerContentHeight(), pickerListRect(pickerModalRect()).height());
+	}
+
+	private void clearPickerConfirmationPress() {
+		var held = commandPress.target();
+		if (held != null && held.kind().equals("pickerConfirm")) commandPress.clear();
 	}
 
 	private boolean fallbackValueValid(String query) {
@@ -2851,8 +2857,7 @@ final class EditorRulesPanel {
 		if (modal == ModalKind.PICKER && (key == 265 || key == 264)) { // Up / Down
 			int previous = pickerSelected;
 			movePickerSelection(key == 264 ? 1 : -1);
-			if (previous != pickerSelected && commandPress.target() != null
-				&& commandPress.target().kind().equals("pickerConfirm")) commandPress.clear();
+			if (previous != pickerSelected) clearPickerConfirmationPress();
 			return true;
 		}
 		if (modal == ModalKind.REFERENCE_PICKER && (key == 265 || key == 264)) { // Up / Down

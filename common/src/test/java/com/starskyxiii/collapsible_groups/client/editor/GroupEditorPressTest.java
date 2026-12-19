@@ -1,20 +1,31 @@
 package com.starskyxiii.collapsible_groups.client.editor;
 
 import com.starskyxiii.collapsible_groups.client.editor.model.EditorShellMode;
+import com.starskyxiii.collapsible_groups.client.widget.ColorPicker;
+import com.starskyxiii.collapsible_groups.client.widget.CompatEditBox;
 import com.starskyxiii.collapsible_groups.client.widget.ConfirmDialog;
 import com.starskyxiii.collapsible_groups.client.widget.EditorChrome;
 import com.starskyxiii.collapsible_groups.client.widget.EditorShellLayout;
+import com.starskyxiii.collapsible_groups.client.widget.InputEvents;
 import com.starskyxiii.collapsible_groups.client.widget.SwitchHoverState;
 import com.starskyxiii.collapsible_groups.group.filter.GroupFilterRuleDraft.NodeKind;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
+import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -24,6 +35,18 @@ class GroupEditorPressTest {
 	private GroupEditorState state;
 	private EditorRulesPanel rules;
 	private int ruleChanges;
+	private final Font font = new Font(null) {
+		@Override public int width(String text) { return text.length() * 3; }
+
+		@Override public String plainSubstrByWidth(String text, int width) {
+			return plainSubstrByWidth(text, width, false);
+		}
+
+		@Override public String plainSubstrByWidth(String text, int width, boolean reverse) {
+			int length = Math.min(text.length(), Math.max(0, width / 3));
+			return reverse ? text.substring(text.length() - length) : text.substring(0, length);
+		}
+	};
 
 	@BeforeEach
 	void setUp() throws Exception {
@@ -31,9 +54,6 @@ class GroupEditorPressTest {
 		screen.width = 800;
 		screen.height = 600;
 		state = (GroupEditorState) field("state").get(screen);
-		Font font = new Font(null) {
-			@Override public int width(String text) { return text.length() * 3; }
-		};
 		rules = new EditorRulesPanel(state, font, () -> ruleChanges++, null, null);
 		field("shell").set(screen, shell);
 		field("activeMode").set(screen, EditorShellMode.RULES);
@@ -108,6 +128,81 @@ class GroupEditorPressTest {
 		assertEquals(0, ruleChanges);
 	}
 
+	@Test
+	void colorConfirmPressIsInvalidatedWhenHexChangesThroughAnInvalidValue() throws Exception {
+		var changes = new ArrayList<Integer>();
+		var picker = new ColorPicker(font, Component.empty(), 0x80123456, false, changes::add,
+			() -> fail("Unexpected color cancellation"), new EditorChrome.Rect(0, 0, 282, 212));
+		var hex = (CompatEditBox) field(ColorPicker.class, "hex").get(picker);
+		focusTextField(hex);
+		var bounds = (EditorChrome.Rect) field(ColorPicker.class, "bounds").get(picker);
+		double x = bounds.right() - 126, y = bounds.bottom() - 27;
+
+		assertTrue(picker.mouseClicked(x, y, 0));
+		assertTrue(picker.keyPressed(GLFW.GLFW_KEY_BACKSPACE, 0, 0));
+		assertEquals("#8012345", hex.getValue());
+		assertTrue(changes.isEmpty());
+		assertTrue(picker.keyPressed(GLFW.GLFW_KEY_BACKSPACE, 0, 0));
+		assertEquals(List.of(0x80801234), changes);
+		assertTrue(picker.mouseReleased(x, y, 0));
+		assertTrue(picker.isOpen());
+
+		picker.mouseClicked(x, y, 0);
+		picker.mouseReleased(x, y, 0);
+		assertFalse(picker.isOpen());
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void itemNamespaceCancelSurvivesTypingOrDeferredRefilter(boolean refilter) throws Exception {
+		SharedConstants.tryDetectVersion();
+		Bootstrap.bootStrap();
+		initRules(300);
+		var node = state.insertRuleRelative(NodeKind.NAMESPACE);
+		node.setIngredientType("item");
+		node.setPrimaryValue("minecraft");
+		assertTrue(state.beginRuleEdit(node));
+		var begin = EditorRulesPanel.class.getDeclaredMethod("beginEditor", node.getClass(), boolean.class);
+		begin.setAccessible(true);
+		begin.invoke(rules, node, false);
+
+		var search = (CompatEditBox) field(EditorRulesPanel.class, "pickerSearch").get(rules);
+		focusTextField(search);
+		var modalRect = EditorRulesPanel.class.getDeclaredMethod("pickerModalRect");
+		modalRect.setAccessible(true);
+		var cancelRect = EditorRulesPanel.class.getDeclaredMethod("pickerCancelRect", EditorChrome.Rect.class);
+		cancelRect.setAccessible(true);
+		var cancel = (EditorChrome.Rect) cancelRect.invoke(rules, modalRect.invoke(rules));
+		var button = mouse(cancel.x() + 1, cancel.y() + 1);
+
+		if (refilter) typeRepeatedA();
+		assertTrue(screen.mouseClicked(button, false));
+		if (refilter) {
+			// Run the deferred filter body without relying on a render frame or a clock delay.
+			var applyFilter = EditorRulesPanel.class.getDeclaredMethod("refilterPicker");
+			applyFilter.setAccessible(true);
+			applyFilter.invoke(rules);
+		} else {
+			typeRepeatedA();
+		}
+		assertEquals("aa", search.getValue());
+		assertTrue(screen.mouseReleased(button));
+		assertFalse(rules.isModalOpen());
+		assertFalse(state.hasRuleEditTransaction());
+	}
+
+	private void typeRepeatedA() {
+		for (int i = 0; i < 2; i++) {
+			assertTrue(screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_A, 0, 0)));
+			assertTrue(InputEvents.withModifiers(0, () -> screen.charTyped(new CharacterEvent('a'))));
+		}
+	}
+
+	private static void focusTextField(CompatEditBox field) throws Exception {
+		// Editable widgets notify the client IME in setFocused. Exercise their input path headlessly.
+		field(AbstractWidget.class, "focused").setBoolean(field, true);
+	}
+
 	private void initRules(int height) {
 		rules.init(30, shell.contentTitle().bottom() + 8, 300, height);
 	}
@@ -139,7 +234,11 @@ class GroupEditorPressTest {
 	}
 
 	private static java.lang.reflect.Field field(String name) throws Exception {
-		var field = GroupEditorScreen.class.getDeclaredField(name);
+		return field(GroupEditorScreen.class, name);
+	}
+
+	private static java.lang.reflect.Field field(Class<?> owner, String name) throws Exception {
+		var field = owner.getDeclaredField(name);
 		field.setAccessible(true);
 		return field;
 	}
