@@ -126,7 +126,12 @@ public class GroupEditorScreen extends com.starskyxiii.collapsible_groups.client
 		boolean copyDraft,
 		@Nullable String sourceGroupId
 	) {
-		super(screenTitle(existing, copyDraft, sourceGroupId));
+		this(Minecraft.getInstance(), parent, existing, copyDraft, sourceGroupId);
+	}
+
+	GroupEditorScreen(Minecraft minecraft, GroupManagerParent parent, GroupDefinition existing, boolean copyDraft,
+					  @Nullable String sourceGroupId) {
+		super(minecraft, minecraft == null ? null : minecraft.font, screenTitle(existing, copyDraft, sourceGroupId));
 		this.parent = parent;
 		this.saveKind = copyDraft
 			? SavedGroupContext.SaveKind.COPIED
@@ -1107,7 +1112,7 @@ public class GroupEditorScreen extends com.starskyxiii.collapsible_groups.client
 		try {
 			return handleEditorRelease(mouseX, mouseY, button);
 		} finally {
-			performanceTrace.endRelease(release, minecraft.screen == parent.asScreen());
+			if (release != null) performanceTrace.endRelease(release, minecraft.screen == parent.asScreen());
 		}
 	}
 
@@ -1236,11 +1241,14 @@ public class GroupEditorScreen extends com.starskyxiii.collapsible_groups.client
 
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		clearHeldControls();
 		if (discardDialogOpen) {
-			if (keyCode == GLFW.GLFW_KEY_ESCAPE) discardDialogOpen = false;
+			if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+				dialogPress.clear();
+				discardDialogOpen = false;
+			}
 			return true;
 		}
+		if (keyCode == GLFW.GLFW_KEY_ESCAPE) clearHeldControls();
 		if (activeMode == EditorShellMode.LOOK && settingsPanel.keyPressed(keyCode, scanCode, modifiers)) {
 			return true;
 		}
@@ -1295,9 +1303,21 @@ public class GroupEditorScreen extends com.starskyxiii.collapsible_groups.client
 	public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         updateSwitchHover(mouseX, mouseY);
 		if (discardDialogOpen) {
+			if (button == 0 && !dialogPress.isHeld(ConfirmDialog.hitTest(width, height, mouseX, mouseY))) {
+				dialogPress.clear();
+			}
 			return true;
 		}
 		if (button != 0) return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+		if (saveButtonHeld && !shell.saveButton().contains(mouseX, mouseY)) saveButtonHeld = false;
+		if (cancelButtonHeld && !shell.cancelButton().contains(mouseX, mouseY)) cancelButtonHeld = false;
+		if (disableSourceCheckboxHeld && !disableSourceOptionContains(mouseX, mouseY)) disableSourceCheckboxHeld = false;
+		if (heldMode != null && !modeSegmentContains(heldMode, mouseX, mouseY)) heldMode = null;
+		if (heldContentFilter != null && !contentFilterContains(heldContentFilter, mouseX, mouseY)) heldContentFilter = null;
+		if (hideUsedHeld && !shell.hideUsedButton().contains(mouseX, mouseY)) hideUsedHeld = false;
+		if (pagePress.target() != null && !pagePress.isHeld(pageCommandAt(settingsPreviewLayout, mouseX, mouseY))) {
+			pagePress.clear();
+		}
 		if (activeMode == EditorShellMode.LOOK && settingsPanel.mouseDragged(mouseX, mouseY, button)) {
 			return true;
 		}
@@ -1316,9 +1336,8 @@ public class GroupEditorScreen extends com.starskyxiii.collapsible_groups.client
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        updateSwitchHover(mouseX, mouseY);
-		clearHeldControls();
 		if (discardDialogOpen) return true;
+        updateSwitchHover(mouseX, mouseY);
 		if (activeMode == EditorShellMode.LOOK && settingsPanel.mouseScrolled(mouseX, mouseY, scrollY)) {
 			return true;
 		}

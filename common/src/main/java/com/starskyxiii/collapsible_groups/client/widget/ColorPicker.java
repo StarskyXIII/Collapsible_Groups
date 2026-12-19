@@ -182,9 +182,13 @@ public final class ColorPicker {
     }
 
     public boolean keyPressed(int key, int scan, int modifiers) {
-        press.clear();
         if (key == GLFW.GLFW_KEY_ESCAPE) cancel();
-        else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { if (valid()) open = false; }
+        else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            if (valid()) {
+                press.clear();
+                open = false;
+            }
+        }
         else hex.keyPressed(key, scan, modifiers);
         return true;
     }

@@ -1181,13 +1181,14 @@ public final class EditorSettingsPanel {
 	/** Wheel over the whole editor panel scrolls the settings list. */
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
         updateSwitchHover(mouseX, mouseY);
-        press.clear();
 		if (isColorPickerOpen()) return true;
 		if (iconPickerOpen) return handleIconPickerScroll(scrollY);
 		if (!panelRect().contains(mouseX, mouseY)) return false;
 		int max = maxScroll();
 		if (max > 0) {
-			scrollOffset = clamp(scrollOffset - (int) (scrollY * 16), 0, max);
+			int nextOffset = clamp(scrollOffset - (int) (scrollY * 16), 0, max);
+			if (nextOffset != scrollOffset) press.clear();
+			scrollOffset = nextOffset;
             updateSwitchHover(mouseX, mouseY);
 			return true;
 		}
@@ -1195,7 +1196,6 @@ public final class EditorSettingsPanel {
 	}
 
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        press.clear();
 		if (isColorPickerOpen()) {
 			return colorPicker.keyPressed(keyCode, scanCode, modifiers);
 		}

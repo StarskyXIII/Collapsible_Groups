@@ -1,5 +1,7 @@
 package com.starskyxiii.collapsible_groups.client.widget;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -10,6 +12,7 @@ public abstract class CompatScreen extends Screen {
     private MouseButtonEvent activeMouse;
     private boolean doubleClick;
     protected CompatScreen(Component title) { super(title); }
+    protected CompatScreen(Minecraft minecraft, Font font, Component title) { super(minecraft, font, title); }
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         activeMouse = event;
         this.doubleClick = doubleClick;
