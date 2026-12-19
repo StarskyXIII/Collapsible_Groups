@@ -1135,6 +1135,7 @@ final class EditorRulesPanel {
 	// ─────────────────────────────────────────────────────────────────────
 
 	private void openPicker() {
+		commandPress.clear();
 		modal = ModalKind.PICKER;
 		modalScrollOffset = 0;
 		pickerSnapshot = snapshotFor(pickerKind, editingNode.ingredientType());
@@ -1146,9 +1147,12 @@ final class EditorRulesPanel {
 		pickerSearch.setHint(Component.translatable(ModTranslationKeys.EDITOR_RULES_PICKER_SEARCH));
 		pickerSearch.setValue(pickerLastSearch.getOrDefault(pickerKind, ""));
 		pickerSearch.setResponder(value -> {
+			if (value.equals(pickerLastSearch.getOrDefault(pickerKind, ""))) return;
 			pickerLastSearch.put(pickerKind, value);
-			commandPress.clear();
 			pickerFilterDirty = true;
+			// Confirm is disabled until filtering finishes. Cancel still targets the same node.
+			Command held = commandPress.target();
+			if (held != null && held.kind().equals("pickerConfirm")) commandPress.clear();
 			pickerFilterDeadline = System.currentTimeMillis() + FILTER_DEBOUNCE_MS;
 		});
 		pickerSearch.setFocused(true);
@@ -1175,7 +1179,7 @@ final class EditorRulesPanel {
 	}
 
 	private void refilterPicker() {
-		commandPress.clear();
+		lastPickerClickIndex = -1;
 		pickerFilterDirty = false;
 		String query = pickerSearch == null ? "" : pickerSearch.getValue().trim();
 		String lower = query.toLowerCase(Locale.ROOT);

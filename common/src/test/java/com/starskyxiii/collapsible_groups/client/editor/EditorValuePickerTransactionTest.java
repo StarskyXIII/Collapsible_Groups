@@ -6,14 +6,17 @@ import com.starskyxiii.collapsible_groups.group.filter.GroupFilterRuleDraft;
 import com.starskyxiii.collapsible_groups.client.editor.model.RuleFieldRole;
 import com.starskyxiii.collapsible_groups.client.widget.EditorChrome;
 import com.starskyxiii.collapsible_groups.internal.version.data.Minecraft1201NbtAccess;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.FontSet;
 import net.minecraft.client.gui.font.glyphs.BakedGlyph;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
@@ -24,6 +27,65 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EditorValuePickerTransactionTest {
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void namespaceCancelSurvivesTypingOrApplyingTheDelayedFilter(boolean applyDelayedFilter) throws Exception {
+		var picker = openItemNamespacePicker();
+		var cancel = namespacePickerButton(picker, "pickerCancelRect");
+		double x = cancel.x() + 1, y = cancel.y() + 1;
+		if (applyDelayedFilter) assertTrue(picker.charTyped('A', 0));
+		assertTrue(picker.mouseClicked(x, y, 0));
+		if (applyDelayedFilter) {
+			// Run the pending refilter that renderPicker applies when the debounce expires.
+			invoke(picker, "refilterPicker");
+			assertEquals(false, field(picker, "pickerFilterDirty"));
+		} else {
+			assertTrue(picker.charTyped('A', 0));
+			assertEquals(true, field(picker, "pickerFilterDirty"));
+		}
+		assertTrue(picker.mouseReleased(x, y, 0));
+		assertFalse(picker.isModalOpen());
+		assertFalse(core.hasRuleEditTransaction());
+	}
+
+	@Test void namespaceConfirmDoesNotRearmWhenFilteringRestoresTheSameTarget() throws Exception {
+		var picker = openItemNamespacePicker();
+		var confirm = namespacePickerButton(picker, "pickerConfirmRect");
+		double x = confirm.x() + 1, y = confirm.y() + 1;
+		assertTrue(picker.mouseClicked(x, y, 0));
+		assertTrue(picker.charTyped('A', 0));
+		invoke(picker, "refilterPicker");
+		picker.mouseReleased(x, y, 0);
+		assertTrue(picker.isModalOpen());
+		assertTrue(core.hasRuleEditTransaction());
+		assertTrue(picker.mouseClicked(x, y, 0));
+		assertTrue(picker.mouseReleased(x, y, 0));
+		assertFalse(picker.isModalOpen());
+	}
+
+	private EditorRulesPanel openItemNamespacePicker() throws Exception {
+		SharedConstants.tryDetectVersion();
+		Bootstrap.bootStrap();
+		var picker = new EditorRulesPanel(state, testFont(), () -> {}, null, null);
+		picker.init(20, 20, 500, 350);
+		var node = core.beginInsertRule(GroupFilterRuleDraft.NodeKind.NAMESPACE);
+		node.setIngredientType("item");
+		node.setPrimaryValue("minecraft");
+		var begin = EditorRulesPanel.class.getDeclaredMethod("beginEditor", GroupFilterRuleDraft.Node.class, boolean.class);
+		begin.setAccessible(true);
+		begin.invoke(picker, node, true);
+		assertNotNull(field(picker, "pickerSearch"));
+		return picker;
+	}
+
+	private static EditorChrome.Rect namespacePickerButton(EditorRulesPanel picker, String name) throws Exception {
+		var modalRect = EditorRulesPanel.class.getDeclaredMethod("pickerModalRect");
+		modalRect.setAccessible(true);
+		var buttonRect = EditorRulesPanel.class.getDeclaredMethod(name, EditorChrome.Rect.class);
+		buttonRect.setAccessible(true);
+		return (EditorChrome.Rect) buttonRect.invoke(picker, modalRect.invoke(picker));
+	}
+
 	@Test void namespaceManualInputUsesNamespaceValidationAndKeepsValidDraft() throws Exception {
 		var node = core.beginInsertRule(GroupFilterRuleDraft.NodeKind.NAMESPACE);
 		node.setIngredientType("emi:chemical");
