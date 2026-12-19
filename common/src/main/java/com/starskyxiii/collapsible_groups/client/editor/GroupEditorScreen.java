@@ -303,6 +303,7 @@ public class GroupEditorScreen extends Screen {
 	@Override
 	public void onClose() {
 		if (discardDialogOpen) {
+			dialogPress.clear();
 			discardDialogOpen = false;
 			return;
 		}
@@ -1235,9 +1236,8 @@ public class GroupEditorScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		clearHeldControls();
 		if (discardDialogOpen) {
-			if (keyCode == GLFW.GLFW_KEY_ESCAPE) discardDialogOpen = false;
+			if (keyCode == GLFW.GLFW_KEY_ESCAPE) onClose();
 			return true;
 		}
 		if (activeMode == EditorShellMode.LOOK && settingsPanel.keyPressed(keyCode, scanCode, modifiers)) {
@@ -1294,6 +1294,9 @@ public class GroupEditorScreen extends Screen {
 	public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         updateSwitchHover(mouseX, mouseY);
 		if (discardDialogOpen) {
+			if (button == 0 && !dialogPress.isHeld(ConfirmDialog.hitTest(width, height, mouseX, mouseY))) {
+				dialogPress.clear();
+			}
 			return true;
 		}
 		if (button != 0) return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -1315,9 +1318,8 @@ public class GroupEditorScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        updateSwitchHover(mouseX, mouseY);
-		clearHeldControls();
 		if (discardDialogOpen) return true;
+		updateSwitchHover(mouseX, mouseY);
 		if (activeMode == EditorShellMode.LOOK && settingsPanel.mouseScrolled(mouseX, mouseY, scrollY)) {
 			return true;
 		}
@@ -1337,6 +1339,7 @@ public class GroupEditorScreen extends Screen {
 
 	@Override
 	protected void repositionElements() {
+		clearHeldControls();
 		super.repositionElements();
 		shell = computeShellLayout();
 		layout = shell.panelLayout();

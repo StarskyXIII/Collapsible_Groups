@@ -1051,6 +1051,7 @@ final class EditorRulesPanel {
 		if (modal == ModalKind.FORM && !validateFormRequiredFields()) {
 			return;
 		}
+		commandPress.clear();
 		boolean changed = state.ruleEditChanged();
 		state.commitRuleEdit();
 		editingNode = null;
@@ -1103,6 +1104,7 @@ final class EditorRulesPanel {
 	}
 
 	private void cancelEditor() {
+		commandPress.clear();
 		closeValuePicker();
 		boolean changed = state.hasRuleEditTransaction();
 		state.cancelRuleEdit();
@@ -1427,7 +1429,10 @@ final class EditorRulesPanel {
 		if (total <= 0) {
 			return;
 		}
-		pickerSelected = Math.floorMod(pickerSelected + delta, total);
+		int next = Math.floorMod(pickerSelected + delta, total);
+		if (next != pickerSelected && commandPress.target() != null
+			&& commandPress.target().kind().equals("pickerConfirm")) commandPress.clear();
+		pickerSelected = next;
 		EditorChrome.Rect list = pickerListRect(pickerModalRect());
 		int rowTop = pickerSelected * PICKER_ROW_H;
 		int rowBottom = rowTop + PICKER_ROW_H;
@@ -1475,6 +1480,7 @@ final class EditorRulesPanel {
 		@Nullable ComponentReferenceExtractor.ComponentReference preferred
 	) {
 		if (referenceStack == null || editingNode == null || !hasReferenceSlot()) return;
+		commandPress.clear();
 		modal = ModalKind.REFERENCE_PICKER;
 		referencePickerMode = ReferencePickerMode.REFERENCE_COMPONENT;
 		referenceItems = List.of();
@@ -1496,6 +1502,7 @@ final class EditorRulesPanel {
 	}
 
 	private void openReferencePathPicker(ComponentReferenceExtractor.ComponentReference component) {
+		commandPress.clear();
 		modal = ModalKind.REFERENCE_PICKER;
 		referencePickerMode = ReferencePickerMode.REFERENCE_PATH;
 		referenceSelectedComponent = component;
@@ -1880,9 +1887,12 @@ final class EditorRulesPanel {
 		if (total <= 0) return;
 		int step = referencePickerMode == ReferencePickerMode.REFERENCE_ITEM
 			? referenceItemColumns(pickerListRect(referencePickerModalRect())) : 1;
-		referencePickerSelected = referencePickerSelected < 0
+		int next = referencePickerSelected < 0
 			? (delta > 0 ? 0 : total - 1)
 			: Math.floorMod(referencePickerSelected + delta * step, total);
+		if (next != referencePickerSelected && commandPress.target() != null
+			&& commandPress.target().kind().equals("referenceConfirm")) commandPress.clear();
+		referencePickerSelected = next;
 		scrollReferencePickerToSelection();
 	}
 
@@ -2756,7 +2766,6 @@ final class EditorRulesPanel {
 	}
 
 	boolean mouseScrolled(double mx, double my, double deltaY) {
-		commandPress.clear();
 		if (modal == ModalKind.TYPE_PICKER) { typePicker.scroll(deltaY); return true; }
 		if (modal == ModalKind.VALUE_PICKER) { valuePicker.scroll(deltaY); return true; }
 		if (dragNode != null) {
@@ -2772,7 +2781,9 @@ final class EditorRulesPanel {
 		}
 		if (modal == ModalKind.MENU) {
 			EditorChrome.Rect list = menuListRect(menuModalRect());
+			int previousOffset = modalScrollOffset;
 			scrollModal(deltaY, menuContentHeight(), list.height());
+			if (modalScrollOffset != previousOffset) commandPress.clear();
 			return true;
 		}
 		if (modal == ModalKind.PICKER) {
@@ -2793,12 +2804,12 @@ final class EditorRulesPanel {
 			return false;
 		}
 		int max = Math.max(0, contentHeight(buildRows()) - list.height());
-		if (max <= 0) {
-			scrollOffset = 0;
-			return true;
-		}
+		int previousOffset = scrollOffset;
 		scrollOffset = ScrollbarHelper.clamp(
 			scrollOffset - (int) Math.signum(deltaY) * (ROW_H + ROW_GAP), 0, max);
+		Command held = commandPress.target();
+		if (scrollOffset != previousOffset && held != null
+			&& (held.kind().equals("edit") || held.kind().equals("delete"))) commandPress.clear();
 		return true;
 	}
 
@@ -2831,7 +2842,6 @@ final class EditorRulesPanel {
 	}
 
 	boolean keyPressed(int key, int scan, int mods) {
-		commandPress.clear();
 		suppressTypeSpace = key == 32 && (modal == ModalKind.TYPE_PICKER && !typePicker.textFocused()
 			|| modal == ModalKind.VALUE_PICKER && !valuePicker.textFocused()
 			|| modal == ModalKind.FORM && (formTypeButtonFocused || formValueButtonFocused));
@@ -2863,6 +2873,7 @@ final class EditorRulesPanel {
 		}
 		if (isModalOpen()) {
 			if (key == 256) { // Escape
+				commandPress.clear();
 				if (modal == ModalKind.PICKER) {
 					// Exit path: Esc.
 					cancelOrReturnPicker();
